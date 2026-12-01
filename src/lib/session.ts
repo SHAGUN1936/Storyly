@@ -22,13 +22,19 @@ export async function signSession(userId: string) {
     .sign(secretKey());
 }
 
-/** Returns the logged-in user's id, or null if the token is missing, fake or expired. */
-export async function verifySession(token: string | undefined) {
+/** Who a login token is for and when they signed in, or null if it is missing, fake or expired. */
+export async function readSession(token: string | undefined) {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secretKey());
-    return typeof payload.userId === "string" ? payload.userId : null;
+    if (typeof payload.userId !== "string") return null;
+    return { userId: payload.userId, signedInAt: (payload.iat ?? 0) * 1000 };
   } catch {
     return null;
   }
+}
+
+/** Returns the logged-in user's id, or null if the token is missing, fake or expired. */
+export async function verifySession(token: string | undefined) {
+  return (await readSession(token))?.userId ?? null;
 }

@@ -2,12 +2,15 @@
 
 import { OAuth2Client } from "google-auth-library";
 import { redirect } from "next/navigation";
-import { failure, parseForm } from "@/lib/action";
+import { after } from "next/server";
+import { failure, parseForm, success, type ActionState } from "@/lib/action";
 import { checkPassword, endSession, hashPassword, startSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { toFriendlyError } from "@/lib/http";
+import { mailEnabled } from "@/lib/mail";
+import { resetPassword, sendPasswordReset } from "@/lib/password-reset";
 import { firstName } from "@/lib/utils";
-import { loginSchema, signupSchema } from "@/lib/validators";
+import { forgotPasswordSchema, loginSchema, newPasswordSchema, signupSchema } from "@/lib/validators";
 
 /** What the login/signup forms get back. On success the page shows `message` and goes to `redirectTo`. */
 export type AuthState = { ok: true; message: string; redirectTo: string } | { ok: false; message: string } | null;
@@ -86,6 +89,33 @@ export async function googleSignIn(credential: string): Promise<AuthState> {
 
     await startSession(user.id);
     return { ok: true, message: `Welcome, ${firstName(user.name) || "friend"}`, redirectTo: homeFor(user.role) };
+  });
+}
+
+/**
+ * Emails a link to choose a new password. The answer is the same whether or not the account exists, and the work is
+ * done after answering, so its speed gives nothing away either.
+ */
+export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = parseForm(forgotPasswordSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  if (!mailEnabled()) return failure("Email is not set up yet. Please contact support.");
+  after(() =>
+    sendPasswordReset(parsed.data.email).catch((err) => console.error("[auth] reset email failed", err?.message)),
+  );
+  return success(`If there is a Storyly account for ${parsed.data.email}, we have sent it a link.`);
+}
+
+/** Sets a new password with the emailed link. They then sign in with it. */
+export async function setNewPassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const parsed = parseForm(newPasswordSchema, formData);
+  if (!parsed.ok) return parsed.state as AuthState;
+  return safely(async () => {
+    if (!(await resetPassword(parsed.data.token, parsed.data.password))) {
+      return failure("This link has expired or was already used. Please get a new one.") as AuthState;
+    }
+    await endSession();
+    return { ok: true, message: "Password saved. Sign in with your new password.", redirectTo: "/login" };
   });
 }
 

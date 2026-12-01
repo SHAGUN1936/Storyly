@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "./db";
-import { SESSION_COOKIE, SESSION_DAYS, signSession, verifySession } from "./session";
+import { SESSION_COOKIE, SESSION_DAYS, readSession, signSession } from "./session";
 
 export function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
@@ -44,10 +44,18 @@ export type SessionUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>
 export const getCurrentUser = cache(async () => {
   // Reading cookies must stay outside the try: it is also how Next.js learns the page is per-visitor
   const store = await cookies();
-  const userId = await verifySession(store.get(SESSION_COOKIE)?.value);
-  if (!userId) return null;
+  const session = await readSession(store.get(SESSION_COOKIE)?.value);
+  if (!session) return null;
   try {
-    return await db.user.findUnique({ where: { id: userId }, select: publicUserFields });
+    const found = await db.user.findUnique({
+      where: { id: session.userId },
+      select: { ...publicUserFields, passwordResetAt: true },
+    });
+    if (!found) return null;
+    const { passwordResetAt, ...user } = found;
+    // Resetting a password signs out every device. Sign-in times are whole seconds, so that second still counts
+    if (passwordResetAt && session.signedInAt + 1000 <= passwordResetAt.getTime()) return null;
+    return user;
   } catch (err) {
     console.error("[auth] could not load the current user", err);
     return null;

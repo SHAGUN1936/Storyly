@@ -23,6 +23,12 @@ export const loginSchema = z.object({
 
 export const signupSchema = z.object({ name, email, password });
 
+export const forgotPasswordSchema = z.object({ email });
+
+export const newPasswordSchema = z
+  .object({ token: z.string().min(1).max(2000), password, confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { message: "The two passwords are not the same", path: ["confirm"] });
+
 export const profileSchema = z.object({
   name,
   avatar: z.string().trim().optional(),

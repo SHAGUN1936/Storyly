@@ -19,7 +19,7 @@ type ShareInfo = { shareUrl: string; qrCode: string; recipientName: string; pict
 function useQrCode(info: ShareInfo | null, picture: string) {
   const [drawn, setDrawn] = useState({ picture: "", qr: "", failed: false });
   useEffect(() => {
-    if (!info || !picture) return;
+    if (!info || !picture || (drawn.picture === picture && drawn.qr)) return;
     let current = true;
     drawPictureQr({ url: info.shareUrl, picture, name: info.recipientName })
       .then((qr) => current && setDrawn({ picture, qr, failed: false }))
@@ -30,7 +30,7 @@ function useQrCode(info: ShareInfo | null, picture: string) {
     return () => {
       current = false;
     };
-  }, [info, picture]);
+  }, [info, picture, drawn.picture, drawn.qr]);
 
   if (!info) return { qr: "", failed: false };
   if (!picture) return { qr: info.qrCode, failed: false };

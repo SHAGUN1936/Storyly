@@ -5,7 +5,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
-import { sendMail, type Mail } from "@/lib/mail";
+import { escapeHtml, sendMail, type Mail } from "@/lib/mail";
 import { photoBytes, type Reply } from "@/lib/reply";
 
 /** Most emails one page can send per hour. */
@@ -39,9 +39,6 @@ export const emailWish = (slug: string, wish: string) =>
     subject: name ? `A wish from ${name}` : "A new wish from your page",
     text: `Someone typed this wish on your page:\n\n${wish}\n\nAnyone with the page link can send a wish.`,
   }));
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 const NOTE = "Anyone with the page link can send a reply. Storyly does not keep a copy of it.";
 

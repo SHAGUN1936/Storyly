@@ -4,6 +4,10 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { HttpError } from "./http";
 
+/** For anything in an email's designed version that a person typed. */
+export const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
 /** True once the SMTP login is filled in. */
 export const mailEnabled = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
 

@@ -38,16 +38,20 @@ enum TemplateSource {
 }
 
 model User {
-  id        String    @id @default(auto()) @map("_id") @db.ObjectId
-  email     String    @unique
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  email           String    @unique
   /// bcrypt hash. Empty for Google-only accounts.
-  password  String?
-  name      String
-  avatar    String?
-  googleId  String?
-  role      Role      @default(user)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime? @updatedAt
+  password        String?
+  name            String
+  avatar          String?
+  googleId        String?
+  role            Role      @default(user)
+  /// When a "forgot password" email was last sent (limits how often). See lib/password-reset.ts.
+  resetSentAt     DateTime?
+  /// When the password was last reset by email. Logins from before it no longer work.
+  passwordResetAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime? @updatedAt
 
   templates        Template[]
   builderTemplates BuilderTemplate[]
