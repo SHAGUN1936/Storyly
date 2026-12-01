@@ -8,9 +8,9 @@ import { checkPassword, endSession, hashPassword, startSession } from "@/lib/aut
 import { db } from "@/lib/db";
 import { toFriendlyError } from "@/lib/http";
 import { mailEnabled } from "@/lib/mail";
-import { resetPassword, sendPasswordReset } from "@/lib/password-reset";
+import { checkResetCode, resetPassword, sendResetCode } from "@/lib/password-reset";
 import { firstName } from "@/lib/utils";
-import { forgotPasswordSchema, loginSchema, newPasswordSchema, signupSchema } from "@/lib/validators";
+import { forgotPasswordSchema, loginSchema, newPasswordSchema, resetCodeSchema, signupSchema } from "@/lib/validators";
 
 /** What the login/signup forms get back. On success the page shows `message` and goes to `redirectTo`. */
 export type AuthState = { ok: true; message: string; redirectTo: string } | { ok: false; message: string } | null;
@@ -93,29 +93,46 @@ export async function googleSignIn(credential: string): Promise<AuthState> {
 }
 
 /**
- * Emails a link to choose a new password. The answer is the same whether or not the account exists, and the work is
- * done after answering, so its speed gives nothing away either.
+ * Forgot password, step 1: emails a 6-digit code. The answer is the same whether or not the account exists, and the
+ * work is done after answering, so its speed gives nothing away either.
  */
-export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = parseForm(forgotPasswordSchema, formData);
-  if (!parsed.ok) return parsed.state;
+export async function requestPasswordCode(email: string): Promise<ActionState> {
+  const parsed = forgotPasswordSchema.safeParse({ email });
+  if (!parsed.success) return failure(parsed.error.issues[0]?.message ?? "Enter a valid email");
   if (!mailEnabled()) return failure("Email is not set up yet. Please contact support.");
-  after(() =>
-    sendPasswordReset(parsed.data.email).catch((err) => console.error("[auth] reset email failed", err?.message)),
-  );
-  return success(`If there is a Storyly account for ${parsed.data.email}, we have sent it a link.`);
+  after(() => sendResetCode(parsed.data.email).catch((err) => console.error("[auth] code email failed", err?.message)));
+  return success("Code sent");
 }
 
-/** Sets a new password with the emailed link. They then sign in with it. */
-export async function setNewPassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  const parsed = parseForm(newPasswordSchema, formData);
-  if (!parsed.ok) return parsed.state as AuthState;
+/** Step 2: the right code gives a pass for step 3. Every kind of wrong code gets the same answer. */
+export async function checkPasswordCode(
+  email: string,
+  code: string,
+): Promise<{ ok: true; pass: string } | { ok: false; message: string }> {
+  try {
+    const parsed = resetCodeSchema.safeParse({ email, code });
+    const pass = parsed.success && (await checkResetCode(parsed.data.email, parsed.data.code));
+    if (pass) return { ok: true, pass };
+    return { ok: false, message: "This code is wrong or no longer works. Check it, or send a new one." };
+  } catch (err) {
+    console.error("[auth]", err);
+    return { ok: false, message: toFriendlyError(err).message };
+  }
+}
+
+/** Step 3: sets the new password and signs them in. */
+export async function setNewPassword(pass: string, password: string, confirm: string): Promise<AuthState> {
+  const parsed = newPasswordSchema.safeParse({ pass, password, confirm });
+  if (!parsed.success) return failure(parsed.error.issues[0]?.message ?? "Check the password") as AuthState;
   return safely(async () => {
-    if (!(await resetPassword(parsed.data.token, parsed.data.password))) {
-      return failure("This link has expired or was already used. Please get a new one.") as AuthState;
-    }
-    await endSession();
-    return { ok: true, message: "Password saved. Sign in with your new password.", redirectTo: "/login" };
+    const user = await resetPassword(parsed.data.pass, parsed.data.password);
+    if (!user) return failure("This took too long, or was already done. Please start again.") as AuthState;
+    await startSession(user.id);
+    return {
+      ok: true,
+      message: `Password saved. Welcome back, ${firstName(user.name) || "friend"}`,
+      redirectTo: homeFor(user.role),
+    };
   });
 }
 

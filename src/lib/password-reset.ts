@@ -1,130 +1,179 @@
-// "Forgot password": the emailed link, and setting the new password with it.
+// "Forgot password": a 6-digit code by email, then a new password.
 //
-// The link carries a signed token, so nothing about it is stored. It stops working
-//   - after 30 minutes
-//   - once the password changes, so each link works only once (the token includes a mark of the current password)
-// It is signed with its own key: it can't be used as a login, and a login can't be used as a reset link.
+//   1. sendResetCode(email)         emails a code
+//   2. checkResetCode(email, code)  the right code gives a short-lived pass
+//   3. resetPassword(pass, new)     sets the password and signs out every device
+//
+// Six digits can be guessed, so guessing is limited: 5 tries per code and 6 codes a day, so at most 30 tries a day for
+// an account. A code works once, for 10 minutes. Only a keyed mark of it is stored, so a copy of the database doesn't
+// reveal it. Nothing here tells the visitor whether an account exists.
 
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
-import { siteUrl } from "@/config/site";
 import { hashPassword } from "./auth";
 import { db } from "./db";
 import { escapeHtml, sendMail } from "./mail";
 import { firstName, toId } from "./utils";
 
-const MINUTES = 30;
-/** An account gets at most one email in this many minutes, however often someone asks. */
-const WAIT_MINUTES = 3;
+const CODE_MINUTES = 10;
+const TRIES_PER_CODE = 5;
+/** Seconds before another code can be sent. The page counts down the same time. */
+const WAIT_SECONDS = 60;
+const CODES_PER_HOUR = 3;
+const CODES_PER_DAY = 6;
+/** How long they have to type the new password after the code was right. */
+const PASS_MINUTES = 10;
 
+const MINUTE = 60_000;
+/** Used in place of an account that doesn't exist, so the same work is done. No account has this id. */
+const NO_ACCOUNT = "000000000000000000000000";
+
+/** Its own key: a pass can't be used as a login, and a login can't be used as a pass. */
 function resetKey() {
   const secret = process.env.AUTH_SECRET;
   if (!secret) throw new Error("AUTH_SECRET is missing. Add it to your .env file.");
   return createHmac("sha256", secret).update("storyly password reset v1").digest();
 }
 
-/** Changes whenever the password does, and reveals nothing about it. Google-only accounts have no password yet. */
-const passwordMark = (userId: string, password: string | null) =>
-  createHmac("sha256", resetKey())
-    .update(`${userId}\0${password ?? ""}`)
-    .digest("base64url");
+/** A keyed mark that reveals nothing about what it was made from. */
+const markOf = (...parts: string[]) => createHmac("sha256", resetKey()).update(parts.join("\0")).digest("base64url");
+const codeMark = (userId: string, code: string) => markOf("code", userId, code);
+/** Changes whenever the password does. Google-only accounts have no password yet. */
+const passwordMark = (userId: string, password: string | null) => markOf("password", userId, password ?? "");
 
-/**
- * Where the link leads. Never taken from the request: a forged Host header could send the token to another site.
- * While developing it opens the local site, because only that one has the same AUTH_SECRET for sure.
- */
-const linkBase = () =>
-  process.env.NODE_ENV === "production" || process.env.NEXT_PUBLIC_SITE_URL
-    ? siteUrl()
-    : `http://localhost:${process.env.PORT || 3001}`;
+function same(a: string, b: string) {
+  const [x, y] = [Buffer.from(a), Buffer.from(b)];
+  return x.length === y.length && timingSafeEqual(x, y);
+}
 
-/** Emails a reset link, if there is an account with this email. Says nothing about whether there is. */
-export async function sendPasswordReset(email: string) {
-  const user = await db.user.findUnique({ where: { email }, select: { id: true, name: true, password: true } });
+/** Emails a code, if there is an account with this email and it hasn't been sent too many. */
+export async function sendResetCode(email: string) {
+  const user = await db.user.findUnique({
+    where: { email },
+    select: { id: true, name: true, resetSentAt: true, resetTimes: true },
+  });
   if (!user) return;
 
-  // Checked and claimed in one step, so many requests at the same moment still send one email
   const now = new Date();
-  const claimed = await db.user.updateMany({
+  const since = (ms: number) => user.resetTimes.filter((t) => now.getTime() - t.getTime() < ms);
+  const today = since(24 * 60 * MINUTE);
+  if (user.resetSentAt && now.getTime() - user.resetSentAt.getTime() < WAIT_SECONDS * 1000) return;
+  if (since(60 * MINUTE).length >= CODES_PER_HOUR || today.length >= CODES_PER_DAY) return;
+
+  const code = String(randomInt(1_000_000)).padStart(6, "0");
+  const mark = codeMark(user.id, code);
+  // Only if no other request got here first, so many at the same moment still send one email
+  const { count } = await db.user.updateMany({
     where: {
       id: user.id,
-      OR: [
-        { resetSentAt: null },
-        { resetSentAt: { isSet: false } },
-        { resetSentAt: { lt: new Date(now.getTime() - WAIT_MINUTES * 60_000) } },
-      ],
+      ...(user.resetSentAt
+        ? { resetSentAt: user.resetSentAt }
+        : { OR: [{ resetSentAt: null }, { resetSentAt: { isSet: false } }] }),
     },
-    data: { resetSentAt: now },
+    data: {
+      resetSentAt: now,
+      resetTimes: [...today, now],
+      resetCode: mark,
+      resetCodeUntil: new Date(now.getTime() + CODE_MINUTES * MINUTE),
+      resetCodeTries: 0,
+    },
   });
-  if (!claimed.count) return;
+  if (!count) return;
 
-  const token = await new SignJWT({ mark: passwordMark(user.id, user.password) })
-    .setProtectedHeader({ alg: "HS256" })
-    .setSubject(user.id)
-    .setIssuedAt()
-    .setExpirationTime(`${MINUTES}m`)
-    .sign(resetKey());
-  const link = `${linkBase()}/reset-password?token=${token}`;
   const hello = `Hi ${firstName(user.name) || "there"},`;
-  const safety = `This link works once, for ${MINUTES} minutes. If you didn't ask for it, ignore this email: your password stays the same.`;
-
+  const safety = `It works once, for ${CODE_MINUTES} minutes. Never share it with anyone: Storyly will never ask you for it. If you didn't ask for this code, ignore this email. Your password stays the same.`;
   try {
     await sendMail({
       to: email,
-      subject: "Reset your Storyly password",
-      text: [hello, "Open this link to choose a new password:", link, safety].join("\n\n"),
+      subject: "Your Storyly password code",
+      text: [hello, `Your code to choose a new password is: ${code}`, safety].join("\n\n"),
       html: `<body style="margin:0;background:#f4f4f5">
 <table role="presentation" width="100%" style="background:#f4f4f5"><tr><td align="center" style="padding:36px 14px">
 <table role="presentation" width="100%" style="max-width:480px;background:#ffffff;border-radius:20px"><tr><td style="padding:36px 32px">
 <p style="margin:0 0 28px;font:700 20px Arial,sans-serif;color:#09090b">Storyly</p>
-<h1 style="margin:0 0 14px;font:700 24px/1.25 Arial,sans-serif;color:#09090b">Reset your password</h1>
-<p style="margin:0 0 24px;font:15px/1.6 Arial,sans-serif;color:#3f3f46">${escapeHtml(hello)} choose a new password for your Storyly account with this button.</p>
-<a href="${link}" style="display:inline-block;padding:13px 26px;border-radius:12px;background:#09090b;font:700 15px Arial,sans-serif;color:#ffffff;text-decoration:none">Choose a new password</a>
-<p style="margin:26px 0 0;font:13px/1.6 Arial,sans-serif;color:#71717a">${safety}</p>
-<p style="margin:18px 0 0;font:12px/1.6 Arial,sans-serif;color:#71717a;word-break:break-all">If the button doesn't work, open this link:<br><a href="${link}" style="color:#3f3f46">${link}</a></p>
+<h1 style="margin:0 0 14px;font:700 24px/1.25 Arial,sans-serif;color:#09090b">Your password code</h1>
+<p style="margin:0 0 22px;font:15px/1.6 Arial,sans-serif;color:#3f3f46">${escapeHtml(hello)} type this code on the Storyly page to choose a new password.</p>
+<p style="margin:0;padding:20px 8px;border-radius:14px;background:#09090b;text-align:center;font:700 34px 'Courier New',monospace;letter-spacing:10px;color:#ffffff">${code}</p>
+<p style="margin:24px 0 0;font:13px/1.6 Arial,sans-serif;color:#71717a">${safety}</p>
 </td></tr></table></td></tr></table></body>`,
     });
   } catch (err) {
-    // Nothing was sent, so they can ask again straight away
-    await db.user.updateMany({ where: { id: user.id, resetSentAt: now }, data: { resetSentAt: null } });
+    // Nothing was sent, so it doesn't count, and they can ask again straight away
+    await db.user.updateMany({
+      where: { id: user.id, resetCode: mark },
+      data: { resetSentAt: null, resetTimes: today, resetCode: null, resetCodeUntil: null },
+    });
     throw err;
   }
 }
 
-/** The account a link is for, or null when the link is wrong, too old or already used. */
-async function accountFor(token: string) {
+/** A pass for choosing a new password, or null when the code is wrong, too old, already used or tried too often. */
+export async function checkResetCode(email: string, code: string) {
+  const user = await db.user.findUnique({
+    where: { email },
+    select: { id: true, password: true, resetCode: true },
+  });
+  const id = user?.id ?? NO_ACCOUNT;
+  const mark = user?.resetCode ?? "none";
+  // The try is counted before the code is compared, so trying many at the same moment gives no extra tries
+  const { count } = await db.user.updateMany({
+    where: {
+      id,
+      resetCode: mark,
+      resetCodeUntil: { gt: new Date() },
+      resetCodeTries: { lt: TRIES_PER_CODE },
+    },
+    data: { resetCodeTries: { increment: 1 } },
+  });
+  const right = same(codeMark(id, code), mark);
+  if (!user || !count || !right) return null;
+
+  // Used up now. Of two right answers at the same moment, only one gets a pass
+  const used = await db.user.updateMany({
+    where: { id, resetCode: mark },
+    data: { resetCode: null, resetCodeUntil: null },
+  });
+  if (!used.count) return null;
+
+  return new SignJWT({ mark: passwordMark(id, user.password) })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(id)
+    .setIssuedAt()
+    .setExpirationTime(`${PASS_MINUTES}m`)
+    .sign(resetKey());
+}
+
+/** The account a pass is for, or null when it is wrong, too old or already used. */
+async function accountFor(pass: string) {
   try {
-    const { payload } = await jwtVerify(token, resetKey(), { algorithms: ["HS256"], requiredClaims: ["exp", "sub"] });
+    const { payload } = await jwtVerify(pass, resetKey(), { algorithms: ["HS256"], requiredClaims: ["exp", "sub"] });
     const id = toId(payload.sub);
     if (!id || typeof payload.mark !== "string") return null;
-    const user = await db.user.findUnique({ where: { id }, select: { id: true, password: true } });
-    if (!user) return null;
-    const mark = Buffer.from(passwordMark(user.id, user.password));
-    const given = Buffer.from(payload.mark);
-    return mark.length === given.length && timingSafeEqual(mark, given) ? user : null;
+    const user = await db.user.findUnique({
+      where: { id },
+      select: { id: true, name: true, role: true, password: true },
+    });
+    return user && same(passwordMark(user.id, user.password), payload.mark) ? user : null;
   } catch (err) {
-    // A bad token is expected. Anything else (such as the database being unreachable) is a real problem
+    // A bad pass is expected. Anything else (such as the database being unreachable) is a real problem
     if (err instanceof Error && "code" in err && String(err.code).startsWith("ERR_J")) return null;
     throw err;
   }
 }
 
-/** Only looks: opening the link (as email scanners do) never uses it up. */
-export const isResetLinkValid = async (token: string) => !!(await accountFor(token));
-
-/** Sets the new password and signs out every device. False when the link can't be used any more. */
-export async function resetPassword(token: string, newPassword: string) {
-  const user = await accountFor(token);
-  if (!user) return false;
+/** Sets the new password and signs out every device. Returns the account, or null when the pass can't be used. */
+export async function resetPassword(pass: string, newPassword: string) {
+  const user = await accountFor(pass);
+  if (!user) return null;
   const password = await hashPassword(newPassword);
-  // Only while the password is still the one the link was made for, so two uses at once can't both work
+  // Only while the password is still the one the pass was made for, so a pass works once
   const { count } = await db.user.updateMany({
     where: {
       id: user.id,
       ...(user.password ? { password: user.password } : { OR: [{ password: null }, { password: { isSet: false } }] }),
     },
-    data: { password, passwordResetAt: new Date(), resetSentAt: null },
+    data: { password, passwordResetAt: new Date(), resetCode: null, resetCodeUntil: null },
   });
-  return count === 1;
+  return count === 1 ? { id: user.id, name: user.name, role: user.role } : null;
 }

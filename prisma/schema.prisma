@@ -38,20 +38,26 @@ enum TemplateSource {
 }
 
 model User {
-  id              String    @id @default(auto()) @map("_id") @db.ObjectId
-  email           String    @unique
+  id              String     @id @default(auto()) @map("_id") @db.ObjectId
+  email           String     @unique
   /// bcrypt hash. Empty for Google-only accounts.
   password        String?
   name            String
   avatar          String?
   googleId        String?
-  role            Role      @default(user)
-  /// When a "forgot password" email was last sent (limits how often). See lib/password-reset.ts.
+  role            Role       @default(user)
+  // "Forgot password" (see lib/password-reset.ts). resetCode is a keyed mark of the code, never the code itself.
+  resetCode       String?
+  resetCodeUntil  DateTime?
+  /// How many times this code has been tried.
+  resetCodeTries  Int?
+  /// When a code was last sent, and all those of the last day (they limit how many can be sent).
   resetSentAt     DateTime?
+  resetTimes      DateTime[]
   /// When the password was last reset by email. Logins from before it no longer work.
   passwordResetAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime? @updatedAt
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime?  @updatedAt
 
   templates        Template[]
   builderTemplates BuilderTemplate[]
