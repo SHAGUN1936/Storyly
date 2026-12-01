@@ -64,6 +64,8 @@ import { applyView, isPart, listPages, listPopups, scrollTargets } from "@/lib/e
 import { findUnsaved, forgetUnsaved, keepUnsaved, type Recovered } from "@/lib/editor/recovery";
 import { ensureCountdownScript, ensureRuntimeStyle, ensureSiteScript } from "@/lib/editor/runtime";
 import { FEATURE_ATTR } from "@/lib/site-template";
+import type { SongStep } from "@/components/app/song-picker";
+import { uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import { CommandPalette, type Command } from "./command-palette";
 import { IconButton } from "./controls";
@@ -125,6 +127,14 @@ export function TemplateEditor({ template, page }: Props) {
   const [device, setDevice] = useState<Device>("desktop");
   const [zoom, setZoom] = useState<number | "fit">("fit");
   const [panel, setPanel] = useState<PanelId | null>(page ? "details" : "layers");
+  const [songStep, setSongStep] = useState<SongStep>("");
+  /** A song is being changed: only the Music panel works until that is finished. */
+  const frozen = songStep !== "";
+  /** The same, for messages shown before (their Undo button). */
+  const frozenNow = useRef(false);
+  useEffect(() => {
+    frozenNow.current = frozen;
+  });
   const [focus, setFocus] = useState(false);
   const [timeline, setTimeline] = useState(false);
   const [outlines, setOutlines] = useState(false);
@@ -188,7 +198,7 @@ export function TemplateEditor({ template, page }: Props) {
 
   const goTo = (index: number) => {
     const h = history.current;
-    if (!doc || index < 0 || index >= h.stack.length) return;
+    if (!doc || frozenNow.current || index < 0 || index >= h.stack.length) return;
     h.index = index;
     h.key = "";
     const path = selected ? pathOf(selected) : null;
@@ -310,6 +320,7 @@ export function TemplateEditor({ template, page }: Props) {
       onPick(el);
     },
     picking,
+    onSongStep: setSongStep,
     openMusic: () => {
       setFocus(false);
       setPanel("music");
@@ -392,13 +403,8 @@ export function TemplateEditor({ template, page }: Props) {
     canPaste: !!clipboard.current,
     canPasteStyle: styleClipboard.current !== null,
     uploadImage: async (file) => {
-      const body = new FormData();
-      body.set("media", file);
       try {
-        const res = await fetch("/api/uploads", { method: "POST", body });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.message ?? "Upload failed");
-        return data.url as string;
+        return await uploadFile(file);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Upload failed");
         return null;
@@ -446,6 +452,10 @@ export function TemplateEditor({ template, page }: Props) {
   const onKey = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
+    if (frozen) {
+      if (mod && (key === "s" || key === "k")) e.preventDefault();
+      return;
+    }
     if (mod && key === "s") {
       e.preventDefault();
       if (!saving) void save();
@@ -613,8 +623,9 @@ export function TemplateEditor({ template, page }: Props) {
   return (
     <EditorContext.Provider value={api}>
       <div data-editor-theme="dark" className="fixed inset-0 flex flex-col overflow-clip bg-zinc-950 text-zinc-900">
+        {frozen && <div data-frozen className="absolute inset-0 z-40 bg-zinc-950/60" aria-hidden />}
         {/* Top bar */}
-        <header className="flex h-14 shrink-0 items-center gap-3 px-3">
+        <header inert={frozen} className="flex h-14 shrink-0 items-center gap-3 px-3">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <IconButton
               label={pageId ? "Back to My pages" : "Back to templates"}
@@ -725,7 +736,11 @@ export function TemplateEditor({ template, page }: Props) {
         </header>
 
         {recovered && (
-          <div role="status" className="mx-2 mb-2 flex items-center gap-3 rounded-xl bg-zinc-200 px-4 py-2 text-xs">
+          <div
+            role="status"
+            inert={frozen}
+            className="mx-2 mb-2 flex items-center gap-3 rounded-xl bg-zinc-200 px-4 py-2 text-xs"
+          >
             <RotateCcw size={15} className="shrink-0" aria-hidden />
             <p className="min-w-0 flex-1">
               Work from{" "}
@@ -762,6 +777,7 @@ export function TemplateEditor({ template, page }: Props) {
           {!focus && (
             <nav
               aria-label="Editor panels"
+              inert={frozen}
               className="flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto rounded-2xl border border-zinc-200 bg-white py-2"
             >
               {panels.map(({ id, label, icon: Icon }) => (
@@ -783,8 +799,17 @@ export function TemplateEditor({ template, page }: Props) {
           )}
 
           {panel && !focus && (
-            <SidePanel id="left" side="left" label={PANELS.find((p) => p.id === panel)!.label} initial={288}>
-              <div className="sticky top-0 z-10 flex h-11 items-center justify-between border-b border-zinc-100 bg-white pr-2 pl-4">
+            <SidePanel
+              id="left"
+              side="left"
+              label={PANELS.find((p) => p.id === panel)!.label}
+              initial={288}
+              raised={frozen}
+            >
+              <div
+                inert={frozen}
+                className="sticky top-0 z-10 flex h-11 items-center justify-between border-b border-zinc-100 bg-white pr-2 pl-4"
+              >
                 <h2 className="text-sm font-semibold">{PANELS.find((p) => p.id === panel)!.label}</h2>
                 <IconButton label="Close panel" onClick={() => setPanel(null)} className="size-7">
                   <X size={14} />
@@ -804,7 +829,7 @@ export function TemplateEditor({ template, page }: Props) {
             </SidePanel>
           )}
 
-          <main className="relative flex min-w-0 flex-1 flex-col gap-2">
+          <main inert={frozen} className="relative flex min-w-0 flex-1 flex-col gap-2">
             {picking && (
               <div
                 role="status"
@@ -839,23 +864,27 @@ export function TemplateEditor({ template, page }: Props) {
           </main>
 
           {!focus && (
-            <SidePanel id="right" side="right" label="Inspector" initial={320}>
-              <Inspector />
-            </SidePanel>
+            <div inert={frozen} className="contents">
+              <SidePanel id="right" side="right" label="Inspector" initial={320}>
+                <Inspector />
+              </SidePanel>
+            </div>
           )}
         </div>
 
-        <StatusBar
-          zoom={zoom}
-          onZoom={setZoom}
-          onZoomStep={zoomStep}
-          outlines={outlines}
-          onOutlines={() => setOutlines((v) => !v)}
-          timeline={timeline}
-          onTimeline={() => setTimeline((v) => !v)}
-          focus={focus}
-          onFocus={() => setFocus((v) => !v)}
-        />
+        <div inert={frozen} className="contents">
+          <StatusBar
+            zoom={zoom}
+            onZoom={setZoom}
+            onZoomStep={zoomStep}
+            outlines={outlines}
+            onOutlines={() => setOutlines((v) => !v)}
+            timeline={timeline}
+            onTimeline={() => setTimeline((v) => !v)}
+            focus={focus}
+            onFocus={() => setFocus((v) => !v)}
+          />
+        </div>
       </div>
 
       {preview && <FullPreview html={preview} device={device} icons={DEVICE_ICONS} onClose={() => setPreview(null)} />}

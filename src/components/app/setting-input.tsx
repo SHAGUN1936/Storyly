@@ -1,7 +1,7 @@
 "use client";
 
 // The control for a page setting: a song, a font, a date or a choice (see `input` in lib/site-template).
-// Used in the page form and in the editor's Features panel.
+// Used in the simple editor, and in the advanced one's Features panel.
 
 import { useEffect } from "react";
 import { SongPicker } from "@/components/app/song-picker";

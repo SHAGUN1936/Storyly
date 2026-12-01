@@ -13,12 +13,12 @@ npm run dev      # then open http://localhost:3001
 
 Copy `.env.example` to `.env` and fill it in first. To deploy, add the same keys in the host's settings (e.g. Vercel → Environment Variables).
 
-| Command                              | What it does                                                                  |
-| ------------------------------------ | ----------------------------------------------------------------------------- |
-| `npm run dev`                        | Development server on port 3001 (updates as you edit)                         |
-| `npm run build` then `npm start`     | Production mode                                                               |
-| `npm run typecheck` / `npm run lint` | Check for type / code-style errors                                            |
-| `npm run db:studio`                  | Browse the database in the browser                                            |
+| Command                              | What it does                                          |
+| ------------------------------------ | ----------------------------------------------------- |
+| `npm run dev`                        | Development server on port 3001 (updates as you edit) |
+| `npm run build` then `npm start`     | Production mode                                       |
+| `npm run typecheck` / `npm run lint` | Check for type / code-style errors                    |
+| `npm run db:studio`                  | Browse the database in the browser                    |
 
 ## Tech
 
@@ -31,7 +31,7 @@ Sign in with an admin account and open **/admin**:
 - **Website → FAQs, Testimonials, Numbers**: edit the home page content (add, edit, reorder, hide, delete).
   Until something is saved, the site shows built-in starting content; "Copy starting …" loads it for editing.
 - **Settings**: support email, phone, address and social links (only filled-in links appear in the footer).
-- **Templates**: create one (starter, pasted HTML or uploaded website) and design it in the full-screen editor at `/editor/<id>`: pages, popups, click actions, blocks, animations, phone layout.
+- **Templates**: create one (starter, pasted HTML or uploaded website). A new one opens in the advanced editor (`/editor/<id>?new=1`: pages, popups, click actions, blocks, animations). After that, and for every page, `/editor/<id>` is the simple editor: press anything on the page to change it.
 
 Admins are users whose `role` is `admin` in the database.
 
@@ -48,6 +48,7 @@ src/lib/
   http.ts                   Helpers for API routes: route(), apiUser(), readJson(), HttpError
   action.ts                 Helpers for server actions
   cloudinary.ts, ffmpeg.ts  Uploads and video rendering
+  song.ts, song-file.ts     A page's song; reading, trimming and saving it in the browser
 src/server/                 Business logic (templates, pages, music); API routes call these
 src/lib/site-content.ts     Website copy the admin edits (with starting defaults)
 src/app/
@@ -67,19 +68,20 @@ src/middleware.ts           Sends logged-out visitors on signed-in pages to /log
 
 All routes return JSON; errors look like `{ "message": "..." }`.
 
-| Route                                                                                                 | What                                                      |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `GET /api/templates?category=`                                                                        | Browse grid (official + community templates)              |
-| `GET /api/templates/[id]?source=BuilderTemplate`                                                      | One template                                              |
-| `GET/POST /api/pages`, `POST /api/pages/draft`                                                        | My pages, start a page, save a draft                      |
-| `GET/PATCH/DELETE /api/pages/[id]`                                                                    | One of my pages                                           |
-| `POST /api/pages/[id]/process`                                                                        | Publish (web pages instantly, video templates via FFmpeg) |
-| `GET /api/pages/[id]/share`                                                                           | Share link + QR code                                      |
-| `GET /api/share/[slug]`                                                                               | Public published page                                     |
-| `POST /api/uploads`                                                                                   | Upload a photo/video (form field `media`)                 |
-| `GET/POST /api/builder-templates`, `PATCH/DELETE /api/builder-templates/[id]`                         | Builder's own templates                                   |
-| `GET/POST /api/admin/templates`, `PATCH/DELETE /api/admin/templates/[id]`                             | Admin templates (multipart form)                          |
-| `GET /api/music/search?q=&source=itunes\|archive`, `/api/music/resolve?id=`, `/api/music/stream?url=` | Music Engine                                              |
-| `GET /api/health`                                                                                     | App + database check                                      |
+| Route                                                                                             | What                                                                           |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `GET /api/templates?category=`                                                                    | Browse grid (official + community templates)                                   |
+| `GET /api/templates/[id]?source=BuilderTemplate`                                                  | One template                                                                   |
+| `GET/POST /api/pages`, `POST /api/pages/draft`                                                    | My pages, start a page, save a draft                                           |
+| `GET/PATCH/DELETE /api/pages/[id]`                                                                | One of my pages                                                                |
+| `POST /api/pages/[id]/process`                                                                    | Publish (web pages instantly, video templates via FFmpeg)                      |
+| `GET /api/pages/[id]/share`                                                                       | Share link + QR code                                                           |
+| `GET /api/share/[slug]`                                                                           | Public published page                                                          |
+| `POST /api/uploads` (`{ name, size }`)                                                            | Permission to upload one photo/video straight to Cloudinary                    |
+| `POST /api/songs` (an MP3), `GET /api/songs/:id`                                                  | Save the trimmed part of a song (kept in the database, encrypted), and play it |
+| `GET/POST /api/builder-templates`, `PATCH/DELETE /api/builder-templates/[id]`                     | Builder's own templates                                                        |
+| `GET/POST /api/admin/templates`, `PATCH/DELETE /api/admin/templates/[id]`                         | Admin templates (multipart form)                                               |
+| `GET /api/music/search?q=&source=apple\|free`, `/api/music/resolve?id=`, `/api/music/stream?url=` | Music Engine                                                                   |
+| `GET /api/health`                                                                                 | App + database check                                                           |
 
 Old addresses `/api/videos/*` are now `/api/pages/*` ("video" was the old name for a user's page).

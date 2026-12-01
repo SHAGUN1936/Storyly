@@ -15,6 +15,7 @@ export function SidePanel({
   side,
   label,
   initial,
+  raised,
   children,
 }: {
   /** Remembers the width under this name. */
@@ -22,6 +23,8 @@ export function SidePanel({
   side: "left" | "right";
   label: string;
   initial: number;
+  /** Above the cover that freezes the rest of the editor. */
+  raised?: boolean;
   children: React.ReactNode;
 }) {
   const key = `storyly-panel:${id}`;
@@ -49,7 +52,7 @@ export function SidePanel({
   const direction = side === "left" ? 1 : -1;
 
   return (
-    <aside aria-label={label} className="relative shrink-0" style={{ width }}>
+    <aside aria-label={label} className={cn("relative shrink-0", raised && "z-50")} style={{ width }}>
       <div
         key={label}
         className="h-full scroll-pt-14 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white"

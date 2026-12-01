@@ -1,19 +1,25 @@
-import { HttpError, route } from "@/lib/http";
-import { isAllowedStreamUrl } from "@/server/music";
+import { apiUser, route } from "@/lib/http";
+import { limitMusic, openStream, STREAM_MAX_BYTES } from "@/server/music";
 
-/**
- * Same-origin audio proxy (?url=...). The Music Engine needs it to decode a remote
- * preview into a waveform, because Apple's CDN does not send CORS headers.
- */
+/** Reads a song from a music site for the editor, which draws and trims it (?url=…). */
 export const GET = route(async (req) => {
-  const url = req.nextUrl.searchParams.get("url") ?? "";
-  if (!isAllowedStreamUrl(url)) throw new HttpError(400, "URL not allowed");
-  const upstream = await fetch(url);
-  if (!upstream.ok || !upstream.body) throw new HttpError(502, "Could not load that track.");
-  return new Response(upstream.body, {
+  limitMusic((await apiUser()).id, "song");
+  const song = await openStream(req.nextUrl.searchParams.get("url") ?? "");
+  // Not every site says how large its file is
+  let size = 0;
+  const limit = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, out) {
+      size += chunk.length;
+      if (size > STREAM_MAX_BYTES) out.error(new Error("Song is too large"));
+      else out.enqueue(chunk);
+    },
+  });
+  return new Response(song.body!.pipeThrough(limit), {
     headers: {
-      "Content-Type": upstream.headers.get("content-type") || "audio/mpeg",
-      "Cache-Control": "public, max-age=86400",
+      // Never as a page, whatever the music site sent
+      "Content-Type": "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, max-age=3600",
     },
   });
 });

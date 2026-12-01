@@ -18,6 +18,9 @@ const EDITOR_ATTRS = [
   "data-sl-outlines",
   "data-sl-picking",
   "data-sl-moving",
+  "data-sl-off",
+  "data-sl-before",
+  "data-sl-tab",
 ];
 
 /** Styles only the editor sees: hover/selection outlines, drop markers, clickable embeds. */
@@ -200,7 +203,8 @@ export function clearEditorAttrs(root: Element | Document, ...attrs: string[]) {
   for (const attr of attrs.length ? attrs : EDITOR_ATTRS) {
     const self = isElement(root) && root.hasAttribute(attr) ? [root] : [];
     [...self, ...Array.from(root.querySelectorAll(`[${attr}]`))].forEach((n) => {
-      if (attr === "data-sl-editing") n.removeAttribute("contenteditable");
+      if (attr === "data-sl-editing") ["contenteditable", "spellcheck"].forEach((name) => n.removeAttribute(name));
+      if (attr === "data-sl-tab") n.removeAttribute("tabindex");
       n.removeAttribute(attr);
     });
   }

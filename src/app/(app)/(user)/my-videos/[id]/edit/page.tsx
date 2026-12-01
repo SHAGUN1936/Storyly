@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { sharePath } from "@/config/site";
 import { AppPage } from "@/components/app/app-page";
-import { SitePageForm } from "@/components/app/site-page-form";
+import { PagePartsEditor } from "@/components/page-editor/editors";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, IconBadge } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
@@ -29,13 +29,25 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
   const customizations = isJsonObject(page.customizations) ? page.customizations : {};
   const structure: unknown = customizations.structureSnapshot;
   if (!isSiteStructure(structure) || page.status !== "completed") notFound();
-  // Admins edit in the full editor. Once locked they stay here, like everyone else.
+  // Admins can change the whole design. Once locked they stay here, like everyone else.
   if (user.role === "admin" && canEditPage(page)) redirect(`/editor/page/${page.id}`);
 
   const saved = isJsonObject(customizations.slots) ? customizations.slots : {};
   const values = Object.fromEntries(
     structure.slots.map((s) => [s.id, typeof saved[s.id] === "string" ? String(saved[s.id]) : s.default]),
   );
+
+  if (canEditPage(page)) {
+    return (
+      <PagePartsEditor
+        mode={{ type: "edit", pageId: page.id }}
+        name={page.recipientName ?? ""}
+        structure={structure}
+        initial={{ values, eventDate: page.eventDate ?? "", wishEmail: page.wishEmail ?? "" }}
+        mailReady={mailEnabled()}
+      />
+    );
+  }
 
   return (
     <AppPage
@@ -50,29 +62,18 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
         </Link>
       }
     >
-      {canEditPage(page) ? (
-        <SitePageForm
-          mode={{ type: "edit", pageId: page.id }}
-          name={page.recipientName ?? ""}
-          title={page.template?.name ?? "Your page"}
-          structure={structure}
-          initial={{ values, eventDate: page.eventDate ?? "", wishEmail: page.wishEmail ?? "" }}
-          mailReady={mailEnabled()}
-        />
-      ) : (
-        <Card className="mx-auto max-w-xl">
-          <IconBadge>
-            <Lock aria-hidden />
-          </IconBadge>
-          <h2 className="mt-4 font-semibold text-zinc-900">This page can only be viewed</h2>
-          <p className="mt-1 mb-5 text-sm leading-6 text-zinc-600">
-            {page.eventDate
-              ? `Its date, ${formatEventDate(page.eventDate)}, has passed, so it can't be edited any more. The link and QR code still work.`
-              : "It was made before pages had a date, so it can't be edited. The link and QR code still work."}
-          </p>
-          <ButtonLink href={sharePath(page.shareSlug)}>View page</ButtonLink>
-        </Card>
-      )}
+      <Card className="mx-auto max-w-xl">
+        <IconBadge>
+          <Lock aria-hidden />
+        </IconBadge>
+        <h2 className="mt-4 font-semibold text-zinc-900">This page can only be viewed</h2>
+        <p className="mt-1 mb-5 text-sm leading-6 text-zinc-600">
+          {page.eventDate
+            ? `Its date, ${formatEventDate(page.eventDate)}, has passed, so it can't be edited any more. The link and QR code still work.`
+            : "It was made before pages had a date, so it can't be edited. The link and QR code still work."}
+        </p>
+        <ButtonLink href={sharePath(page.shareSlug)}>View page</ButtonLink>
+      </Card>
     </AppPage>
   );
 }

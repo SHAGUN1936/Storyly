@@ -5,13 +5,11 @@
 
 import { SongPicker } from "@/components/app/song-picker";
 import { BLOCKS } from "@/lib/editor/blocks";
-import { INPUT_ATTR } from "@/lib/site-template";
+import { INPUT_ATTR, MUSIC_ATTR as MUSIC } from "@/lib/site-template";
 import { useEditor } from "./editor-context";
 
-const MUSIC = "data-storyly-music";
-
 export function MusicPanel() {
-  const { doc, commit } = useEditor();
+  const { doc, commit, onSongStep } = useEditor();
   if (!doc) return null;
   const setting = doc.querySelector<HTMLElement>(`[${INPUT_ATTR}="song"]`);
   const button = doc.querySelector(`[${MUSIC}]`);
@@ -25,7 +23,7 @@ export function MusicPanel() {
       block.innerHTML = BLOCKS.find((b) => b.id === "music")!.html;
       doc.body.append(block.content);
     }
-    if (!setting) doc.querySelectorAll(`[${MUSIC}]`).forEach((el) => el.setAttribute(MUSIC, song));
+    doc.querySelectorAll(`[${MUSIC}]`).forEach((el) => el.setAttribute(MUSIC, song));
     commit("song");
   }
 
@@ -34,7 +32,7 @@ export function MusicPanel() {
       <p className="text-xs leading-5 text-zinc-500">
         One song for the whole page. It repeats, and visitors can pause it with the music button.
       </p>
-      <SongPicker value={value} onChange={save} />
+      <SongPicker value={value} onChange={save} onStep={onSongStep} />
     </div>
   );
 }

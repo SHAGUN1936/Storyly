@@ -22,6 +22,7 @@ type Table = {
 const apply = process.argv.includes("--apply");
 const undo = process.argv.includes("--undo");
 const db = new PrismaClient();
+// Songs are not here: they have been encrypted from the start
 const tables = { User: db.user, Page: db.page, Feedback: db.feedback } as unknown as Record<string, Table>;
 
 async function convert(model: string) {

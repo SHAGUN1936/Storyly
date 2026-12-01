@@ -8,8 +8,11 @@
 
 import { parse } from "node-html-parser";
 import { z } from "zod";
+import { parseSong, songValue } from "./song";
 
 export const SLOT_ATTR = "data-storyly-slot";
+/** The music button. Its value is the page's song (see lib/song). */
+export const MUSIC_ATTR = "data-storyly-music";
 
 export const slotSchema = z.object({
   id: z.string().regex(/^[a-z0-9_-]{1,40}$/i),
@@ -94,6 +97,12 @@ export function applySlotValues(structure: SiteStructure, values: Record<string,
   for (const slot of structure.slots) {
     const value = values[slot.id];
     if (typeof value !== "string" || value === slot.default) continue;
+    if (slot.input === "song") {
+      // Designs read a web link from the setting itself, but a song saved on this site only from their music button
+      const song = parseSong(value);
+      for (const el of doc.querySelectorAll(`[${MUSIC_ATTR}]`))
+        el.setAttribute(MUSIC_ATTR, song ? songValue(song) : "");
+    }
     for (const el of doc.querySelectorAll(`[${SLOT_ATTR}="${slot.id}"]`)) {
       if (slot.type === "image") {
         if (!isSafeImageUrl(value)) continue;

@@ -12,8 +12,9 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:
  *   random  the same text looks different every time. Can't be searched.
  *   lookup  the same text always looks the same, so one row can be found by it, and it can stay unique.
  *   json    like random, for JSON values
+ *   bytes   like random, for files
  */
-type Protection = "random" | "lookup" | "json";
+type Protection = "random" | "lookup" | "json" | "bytes";
 
 export const PERSONAL_FIELDS: Record<string, Record<string, Protection>> = {
   User: { email: "lookup", name: "random", avatar: "random", googleId: "random" },
@@ -28,6 +29,7 @@ export const PERSONAL_FIELDS: Record<string, Record<string, Protection>> = {
     // Everything written on the page
     customizations: "json",
   },
+  Song: { data: "bytes" },
   Feedback: { name: "random", email: "random", title: "random", message: "random", context: "random" },
 };
 
@@ -85,33 +87,45 @@ function canFindEncrypted() {
   return false;
 }
 
-/** Encrypts one value. `field` is "Model.field"; the value can only be decrypted as that field. */
+/** Encrypts bytes. `field` is "Model.field"; they can only be decrypted as that field. */
+function sealBytes(plain: Uint8Array, field: string, keys: Keys, iv = randomBytes(IV_BYTES)) {
+  const cipher = createCipheriv("aes-256-gcm", keys.data, iv, { authTagLength: TAG_BYTES }).setAAD(Buffer.from(field));
+  const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]);
+}
+
+/** The same for text, as text. */
 function seal(plain: string, field: string, protection: Protection, keys: Keys) {
   const iv =
     protection === "lookup"
       ? createHmac("sha256", keys.lookup).update(`${field}\0${plain}`).digest().subarray(0, IV_BYTES)
-      : randomBytes(IV_BYTES);
-  const cipher = createCipheriv("aes-256-gcm", keys.data, iv, { authTagLength: TAG_BYTES }).setAAD(Buffer.from(field));
-  const body = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-  return PREFIX + Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
+      : undefined;
+  return PREFIX + sealBytes(Buffer.from(plain, "utf8"), field, keys, iv).toString("base64url");
 }
 
-function unseal(sealed: string, field: string) {
+function unsealBytes(bytes: Uint8Array, field: string) {
   const keys = readKeys();
   if (!keys) throw new Error(`DATA_ENCRYPTION_KEY is missing, so ${field} can't be read.`);
-  const bytes = Buffer.from(sealed.slice(PREFIX.length), "base64url");
   try {
     const decipher = createDecipheriv("aes-256-gcm", keys.data, bytes.subarray(0, IV_BYTES), {
       authTagLength: TAG_BYTES,
     })
       .setAAD(Buffer.from(field))
       .setAuthTag(bytes.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
-    return decipher.update(bytes.subarray(IV_BYTES + TAG_BYTES), undefined, "utf8") + decipher.final("utf8");
+    return Buffer.concat([decipher.update(bytes.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]);
   } catch {
     // The value itself must never end up in an error message or a log
     throw new Error(`${field} can't be decrypted: the key is different, or the value was changed.`);
   }
 }
+
+const unseal = (sealed: string, field: string) =>
+  unsealBytes(Buffer.from(sealed.slice(PREFIX.length), "base64url"), field).toString("utf8");
+
+/** Encrypted files start with the same mark as encrypted text. */
+const MARK = Buffer.from(PREFIX);
+const isEncryptedFile = (value: unknown): value is Uint8Array =>
+  value instanceof Uint8Array && MARK.equals(value.subarray(0, MARK.length));
 
 /** The encrypted form of a field, ready to save. Empty values stay empty. */
 export function encryptField(model: string, name: string, value: unknown): unknown {
@@ -129,12 +143,19 @@ export function encryptField(model: string, name: string, value: unknown): unkno
     if (typeof value !== "object") throw new Error(`${field} must be a JSON object.`);
     return seal(JSON.stringify(value), field, protection, keys);
   }
+  if (protection === "bytes") {
+    if (!(value instanceof Uint8Array)) throw new Error(`${field} must be a file.`);
+    return new Uint8Array(Buffer.concat([MARK, sealBytes(value, field, keys)]));
+  }
   if (typeof value !== "string") throw new Error(`${field} can only be saved as plain text.`);
   return seal(value, field, protection, keys);
 }
 
 export function decryptField(model: string, name: string, value: unknown): unknown {
   const protection = PERSONAL_FIELDS[model]?.[name];
+  if (protection === "bytes" && isEncryptedFile(value)) {
+    return new Uint8Array(unsealBytes(value.subarray(MARK.length), `${model}.${name}`));
+  }
   if (!protection || !isEncrypted(value)) return value;
   const plain = unseal(value, `${model}.${name}`);
   return protection === "json" ? JSON.parse(plain) : plain;

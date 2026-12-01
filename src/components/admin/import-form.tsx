@@ -39,7 +39,7 @@ export function ImportForm({ aiEnabled, starters }: { aiEnabled: boolean; starte
       const data = (await res.json()) as Result & { message?: string };
       if (!res.ok) throw new Error(data.message || "Could not create the template");
       if (data.warnings.length) setResult(data);
-      else router.push(`/editor/${data.id}`);
+      else router.push(`/editor/${data.id}?new=1`);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -214,7 +214,7 @@ export function ImportForm({ aiEnabled, starters }: { aiEnabled: boolean; starte
               <li key={w}>{w}</li>
             ))}
           </ul>
-          <Button className="mt-5" onClick={() => router.push(`/editor/${result.id}`)}>
+          <Button className="mt-5" onClick={() => router.push(`/editor/${result.id}?new=1`)}>
             Open in editor
           </Button>
         </Card>

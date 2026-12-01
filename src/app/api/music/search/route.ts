@@ -1,10 +1,11 @@
-import { json, route } from "@/lib/http";
-import { searchMusic } from "@/server/music";
+import { apiUser, json, route } from "@/lib/http";
+import { limitMusic, searchMusic } from "@/server/music";
 
-/** ?q=love&source=itunes|archive */
+/** ?q=love&source=apple|free */
 export const GET = route(async (req) => {
+  limitMusic((await apiUser()).id, "search");
   const params = req.nextUrl.searchParams;
-  const query = (params.get("q") ?? "").trim();
-  const source = params.get("source") === "archive" ? "archive" : "itunes";
-  return json({ results: await searchMusic(query, source) });
+  return json({
+    results: await searchMusic(params.get("q") ?? "", params.get("source") === "free" ? "free" : "apple"),
+  });
 });

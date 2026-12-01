@@ -143,6 +143,19 @@ model Page {
   @@map("generatedvideos")
 }
 
+/// The part of a song chosen for a page, as an MP3. Played from /api/songs/<id>. See src/server/songs.ts.
+model Song {
+  /// Random and hard to guess: it is part of the song's address.
+  id        String   @id @map("_id")
+  userId    String   @db.ObjectId
+  /// Encrypted (it can be someone's voice).
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("songs")
+}
+
 // ---------- Website content (edited in Admin → Website) ----------
 
 /// A question + answer in the FAQ on the home page.

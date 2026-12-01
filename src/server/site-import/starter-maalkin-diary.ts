@@ -12,7 +12,7 @@
 // - Respectful "aap" everywhere. The apology never asks to be forgiven, and nothing festive happens near it.
 
 /** Raise this whenever a picture in public/diary changes: phones keep them for a week (see next.config). */
-const PICTURE_VERSION = 3;
+const PICTURE_VERSION = 4;
 
 /** The pictures in public/diary (3D models, rendered once; objects include their soft shadow): [width, height]. */
 const PICTURES = {
@@ -34,6 +34,14 @@ const PICTURES = {
   "pop-back": [1000, 751],
   "pop-cake": [760, 839],
   "pop-garden": [1000, 179],
+  "real-book": [1100, 1322],
+  "real-candle": [834, 860],
+  "real-coffee": [1000, 958],
+  "real-pen": [760, 1040],
+  "real-rose": [974, 1080],
+  "real-rose-low": [900, 370],
+  "real-strap": [1400, 204],
+  "real-wood": [1600, 1600],
   reel: [120, 120],
   ribbon: [130, 611],
   rose: [433, 689],
@@ -49,6 +57,10 @@ const thing = (name: keyof typeof PICTURES, className: string, eager = false) =>
   const [width, height] = PICTURES[name];
   return `<img class="thing ${className}" src="${src(name)}" width="${width}" height="${height}" alt="" aria-hidden="true" draggable="false"${eager ? "" : ' loading="lazy"'} decoding="async">`;
 };
+
+/** A picture the opening shows at once and then uses again in 3D. Asked for in the same way, so it is loaded once. */
+const first = (name: keyof typeof PICTURES, className: string) =>
+  thing(name, className, true).replace("<img", '<img crossorigin="anonymous"');
 
 /** An "add your photo" picture. Kept small: a slot's default must stay under 2000 characters. */
 const PHOTO =
@@ -100,20 +112,19 @@ const heading = (id: string, name: string, small: string, big: string) =>
 /** three.js, only the parts used here, in one file. It is served by this site, so the opening waits for no other. */
 const THREE_FILE = "/diary/three-0.178.0.min.js";
 
-/** What the 3D opening needs before it can be shown. Only the first four, the largest, are asked for in the head: the
- * others are also ordinary pictures on the page, and browsers don't share those with a request made for 3D. */
-const REAL_PICTURES = ["cover-color", "cover-normal", "cover-orm", "desk", "strap", "rose", "eucalyptus"];
+/**
+ * The things on the desk are photos, cut out, each with its own shadow. They are all CC0, so the page needs no credit:
+ *   coffee  https://wordpress.org/photos/photo/52268ebb46/
+ *   candle  https://wordpress.org/photos/photo/49167d5c54/
+ *   rose    https://www.flickr.com/photos/35608308@N05/25936861143
+ *   pen     https://www.flickr.com/photos/43296902@N00/40284361
+ *   wood    https://polyhaven.com/a/dark_wood
+ *   strap   https://polyhaven.com/a/fabric_leather_02 and https://polyhaven.com/a/brown_leather
+ */
+const ON_DESK = ["real-coffee", "real-candle", "real-pen", "real-rose", "real-rose-low"] as const;
 
-/** Photos of the 3D opening without her name, for each shape of screen. One is shown until the real thing is ready. */
-const STILLS: [name: string, media: string][] = [
-  ["still-tall", "(max-aspect-ratio:51/100)"],
-  ["still-phone", "(min-aspect-ratio:51/100) and (max-aspect-ratio:65/100)"],
-  ["still-tablet", "(min-aspect-ratio:65/100) and (max-aspect-ratio:1/1)"],
-  ["still-wide", "(min-aspect-ratio:1/1) and (max-aspect-ratio:3/2)"],
-  ["still-laptop", "(min-aspect-ratio:3/2) and (min-height:541px) and (max-width:1599px)"],
-  ["still-big", "(min-aspect-ratio:3/2) and (min-width:1600px)"],
-  ["still-long", "(min-aspect-ratio:3/2) and (max-height:540px) and (max-width:1599px)"],
-];
+/** What the 3D opening needs before it can be shown. The first four, the largest, are asked for in the head. */
+const REAL_PICTURES = ["cover-color", "cover-normal", "cover-orm", "real-wood", "real-strap", ...ON_DESK];
 
 /** One apology, on a slip of paper. As she scrolls, it goes into the torn page and brings a piece of it back. */
 const apology = (n: number, title: string, text: string) =>
@@ -162,7 +173,7 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
     });
   };
   window.fontsAdded = [addFont("https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Great+Vibes&family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap")];
-  // The opening comes first. A picture of it is shown at once (see .still-pic), everything for the 3D one is asked for
+  // The opening comes first. Pictures of it are shown at once (see .still), everything for the 3D one is asked for
   // together, and the pages behind the cover wait for their pictures ("hold")
   (function () {
     var root = document.documentElement, opened = window.storylyPreview && window.storylyPreview.opened;
@@ -179,7 +190,6 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
     ${JSON.stringify(REAL_PICTURES.slice(0, 4))}.forEach(function (name) { ask("preload", "/diary/" + name + ".webp?v=${PICTURE_VERSION}", "image"); });
   })();
 </script>
-${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="high" href="${src(name)}" media="${media}">`).join("\n")}
 <style>
   :root{
     --ink:#2f241e; --soft:#4d3d32; --muted:#665344; --green:#234539; --wine:#762336; --gold:#76561f; --foil:#d8b56d;
@@ -198,7 +208,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   :is(button,[role="button"],textarea):focus-visible{outline:3px solid var(--wine);outline-offset:3px}
   ::selection{background:#c9a45f;color:#241a14}
   .thing{height:auto;max-width:none;pointer-events:none;user-select:none;-webkit-user-select:none}
-  .desk{position:fixed;inset:0;z-index:-3;background:url("${src("desk")}") 50% 0/max(100%,700px) auto}
+  .desk{position:fixed;inset:0;z-index:-3;background:url("${src("real-wood")}") 50% 0/max(100%,900px) auto}
   .desk::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 70% at 30% 20%,rgba(255,214,160,.2),transparent 60%),radial-gradient(120% 90% at 50% 50%,transparent 40%,rgba(12,6,3,.62))}
   .window{position:fixed;z-index:50;inset:-9%;background:linear-gradient(118deg,rgba(255,222,168,.13),transparent 46%),url("${src("shade")}") 50%/cover;opacity:.13;pointer-events:none;will-change:transform;animation:breeze 17s ease-in-out infinite}
   @keyframes breeze{0%,100%{transform:translate(0,0) rotate(0)}35%{transform:translate(2.2%,1%) rotate(1deg)}70%{transform:translate(-1.4%,1.8%) rotate(-.7deg)}}
@@ -265,22 +275,21 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   .gate[hidden]{display:none!important}
   .gate .desk{position:absolute;z-index:0}
   .gate>.thing{position:absolute;z-index:1;transition:opacity .6s}
-  .gate-pen{right:-30px;bottom:3%;width:min(44vw,300px)}
-  .gate-coffee{left:min(-60px,-12vw);top:-40px;width:min(58vw,330px)}
-  .gate-flower{right:-14px;top:-30px;width:min(30vw,190px);rotate:24deg}
   .gate-words{position:relative;z-index:5;display:grid;justify-items:center;gap:14px;max-width:440px;transition:opacity .4s}
   .gate-words p{font:600 clamp(22px,5.6vw,27px)/1.35 var(--hand);color:#f6ead1;text-shadow:0 2px 6px #180d07}
   .gate-words small{font-size:14px;color:#e6d6b8}
-  .filming .gate-words,.filming>.thing{opacity:0;pointer-events:none}
-  /* Until the 3D diary is ready: its photo, with her name where it will be. The simple diary's parts are not needed yet */
-  .still-pic{display:none}
-  .js .still .still-pic{display:block;position:absolute;z-index:1;inset:0;background:#1c110b 50%/cover}
-  ${STILLS.map(([name, media]) => `@media ${media}{.js .still .still-pic{background-image:url("${src(name)}")}}`).join("\n  ")}
-  .js .still>.thing,.js .still .buckle,.js .still .front .thing{display:none}
+  .filming .gate-words,.filming>.thing:not(.real-wood){opacity:0;pointer-events:none}
+  /* Until the 3D diary is ready: a picture of it, with her name where it will be. The simple diary's parts are not needed yet */
+  .js .gate>.real-wood{z-index:0;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.35) contrast(1.12) brightness(.82)}
+  .js .gate::before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(50% 60% at 40% 0,rgba(255,214,170,.2),transparent),radial-gradient(85% 90% at 50% 42%,transparent 35%,rgba(16,4,1,.6))}
+  .js .gate .thing[hidden],.book-pic{display:none}
+  .js .still .book-pic{display:block;position:absolute;left:-14.1%;top:-5.93%;width:142.09%}
+  .real3d .book-pic{visibility:hidden}
+  .js .still .buckle,.js .still .front .thing{display:none}
   .js .still .volume>:not(.front),.js .still .front>:not(.foil){visibility:hidden}
   .js .still .marble,.js .still .block{background-image:none}
-  .js .still .volume{transform:rotateX(7.4deg) rotateZ(-2.6deg)}
-  .js .still:not(.real3d) .foil{transform:translateY(5.5%) translateX(1.5%) scale(1.24)}
+  .js .still .volume{transform:rotateX(7.4deg) rotateZ(2.6deg)}
+  .js .still:not(.real3d) .foil{transform:translate(-1%,5.2%) scale(1.06)}
   .js .still .foil>*{background:linear-gradient(112deg,#d9ae58,#f0cd84 30%,#dfb662 50%,#f6dc9d 66%,#d6aa55);-webkit-background-clip:text;background-clip:text}
   .almost::after{content:"";position:absolute;z-index:4;inset:0;pointer-events:none;background:radial-gradient(60% 42% at 74% 14%,rgba(255,186,96,.3),transparent 70%);animation:waiting 1.1s ease-in-out infinite alternate}
   @keyframes waiting{from{opacity:.15}}
@@ -293,7 +302,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   .js .still .gate-words p,.real3d .gate-words p{padding:6px 18px;border-radius:10px;background:radial-gradient(closest-side,rgba(18,10,6,.62),transparent)}
   .gate-skip{position:absolute;z-index:9;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));min-height:44px;padding:0 18px;border:1px solid rgba(216,181,109,.6);border-radius:6px;font-size:14px;color:#f3e7ce;background:rgba(34,21,14,.85)}
   .veil{position:absolute;inset:0;z-index:8;background:var(--sheet),var(--paper);opacity:0;pointer-events:none}
-  .desk-book{--w:min(66vw,38svh,360px);position:relative;z-index:3;width:var(--w);aspect-ratio:786/1100;perspective:1900px}
+  .desk-book{--w:min(66vw,38svh,360px);position:relative;flex:none;z-index:3;width:var(--w);aspect-ratio:786/1100;perspective:1900px}
   .volume{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(12deg) rotateZ(-2deg);will-change:transform}
   .volume>*{position:absolute}
   .board{inset:0;border-radius:5px 9px 9px 5px;background:#193229;box-shadow:0 26px 44px rgba(8,4,2,.72),0 4px 10px rgba(8,4,2,.6)}
@@ -549,7 +558,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   @keyframes unfold{from{opacity:0;transform:perspective(1200px) rotateX(-74deg)}}
   .letter-petals{left:22px;bottom:-4px;width:clamp(104px,27%,170px)}
   .love-petal{right:16px;bottom:22px;width:clamp(58px,15%,92px);rotate:24deg}
-  .letter-rose{right:-30px;top:-20px;width:min(27%,170px);rotate:18deg}
+  .letter-rose{right:-6px;top:-46px;width:clamp(96px,29%,190px)}
 
   /* ---------- Promises ---------- */
   .promises{display:grid;gap:22px;max-width:560px;margin:0 auto}
@@ -600,6 +609,14 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
     .desk-book{--w:min(26vw,52svh,400px)}
     .secret :is(img,video){aspect-ratio:1}
   }
+  @media (min-width:900px){.letter-rose{right:-34px;top:-34px;width:250px}}
+  /* A phone held sideways */
+  @media (max-height:540px) and (orientation:landscape){
+    .js .gate{gap:10px;padding-top:12px;padding-bottom:12px}
+    .js .gate-words{max-width:min(92vw,700px);gap:8px}
+    .js .gate-words p{font-size:20px}
+    .js .gate-words small{display:none}
+  }
   @media (max-width:700px){
     footer{display:flex;flex-direction:column;justify-content:center;min-height:66px;padding:0 104px calc(12px + env(safe-area-inset-bottom)) 26px}
     footer p{margin:0;text-wrap:balance}
@@ -622,9 +639,10 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   <!-- The closed diary on the desk -->
   <div class="gate strapped still" id="gate" role="dialog" aria-label="Diary" data-storyly-feature="Diary ka cover">
     <div class="desk" aria-hidden="true"></div>
-    <div class="still-pic" aria-hidden="true"></div>
-    ${thing("coffee", "gate-coffee")}${thing("eucalyptus", "gate-flower")}${thing("pen", "gate-pen")}
+    ${first("real-wood", "real-wood")}
+    ${ON_DESK.map((name) => first(name, name)).join("")}
     <div class="desk-book">
+      ${first("real-book", "book-pic")}
       <div class="volume">
         <div class="board"></div><div class="block"></div>
         <div class="turn"></div><div class="turn"></div><div class="turn"></div><div class="turn"></div>
@@ -633,7 +651,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
           <div class="foil"><span class="foil-name" data-storyly-recipient="">Maalkin</span><span class="foil-text" ${slot("cover-text", "Cover: naam ke neeche")}>ki diary</span></div>
           <div class="marble"></div>
         </div>
-        ${thing("strap", "buckle")}
+        ${thing("real-strap", "buckle")}
       </div>
     </div>
     <div class="gate-words">
@@ -776,7 +794,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   <!-- A sealed love letter -->
   <section class="leaf letter" id="letter" data-storyly-feature="Pyaar ki chitthi">
     ${line("rose", "aside out-l low")}
-    ${thing("rose", "lay letter-rose drop")}${thing("petals", "lay letter-petals drop")}
+    ${thing("real-rose", "lay letter-rose drop").replace("<img", '<img crossorigin="anonymous"')}${thing("petals", "lay letter-petals drop")}
     ${heading("letter", "Chitthi", "Mohar lagi hui", "Ek prem patra")}
     <button class="envelope" type="button" aria-label="Mohar todkar chitthi kholiye"><span class="e-back"></span><span class="e-sheet"></span><span class="e-front"></span><span class="e-flap"></span>${thing("seal", "wax one")}${thing("seal", "wax two")}</button>
     <p class="seal-hint js-only-block">Mohar par tap karke chitthi kholiye</p>
@@ -961,6 +979,50 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   }
   if (mainVideo) pauseSongFor(mainVideo);
 
+  // ---------- The closed diary and the things around it ----------
+  /** Where each thing on the desk goes: the middle of its picture and its size, in pixels. Only those with room for them. */
+  var onDesk = {};
+  /** Makes the diary small enough for the words under it, then finds free places around both. Nothing is cut off. */
+  function arrange(gate) {
+    var box = gate.querySelector(".desk-book"), words = gate.querySelector(".gate-words"), w = gate.clientWidth, h = gate.clientHeight;
+    if (!box || !words || !w) return;
+    box.style.removeProperty("--w"); gate.style.paddingTop = "";
+    var style = getComputedStyle(gate), top = parseFloat(style.paddingTop), narrow = w < h && w < 700;
+    // On a phone there is only room above the diary
+    if (narrow && h > 600) { top += Math.min(120, h * 0.14); gate.style.paddingTop = top + "px"; }
+    var room = h - top - parseFloat(style.paddingBottom) - parseFloat(style.rowGap) - words.offsetHeight;
+    box.style.setProperty("--w", Math.max(64, Math.min(box.offsetWidth, Math.floor(room * 786 / 1100))) + "px");
+    var all = gate.getBoundingClientRect(), b = box.getBoundingClientRect(), t = words.getBoundingClientRect(), edge = 14;
+    // The 3D diary and its strap are a little wider than its box
+    var side = b.left - all.left - b.width * 0.1, low = Math.min(side, t.left - all.left - 8), over = b.top - all.top - b.height * 0.03, under = all.bottom - t.bottom;
+    onDesk = {};
+    ${JSON.stringify(ON_DESK)}.forEach(none);
+    function put(name, x, y, width, height, most) {
+      var img = gate.querySelector("." + name);
+      if (!img) return;
+      var own = [+img.getAttribute("width"), +img.getAttribute("height")], k = Math.min(width / own[0], height / own[1], most / Math.max(own[0], own[1]));
+      img.hidden = Math.max(own[0], own[1]) * k < 84;
+      if (img.hidden) return;
+      onDesk[name] = { x: x, y: y, w: own[0] * k, h: own[1] * k };
+      img.style.cssText = "left:" + (x - own[0] * k / 2) + "px;top:" + (y - own[1] * k / 2) + "px;width:" + own[0] * k + "px";
+    }
+    function none(name) { var img = gate.querySelector("." + name); if (img) img.hidden = true; }
+    if (side >= 130) {
+      // Two on each side. On a wide screen they stay near the diary
+      var out = side - Math.min(side / 2, 330), outLow = low - Math.min(low / 2, 330), half = Math.min(out, side - out) - edge / 2, halfLow = Math.min(outLow, low - outLow) - edge / 2, tall = h / 2 - edge * 1.5;
+      put("real-coffee", out, h * 0.26, half * 2, tall, 430);
+      put("real-candle", w - out, h * 0.26, half * 2, tall, 360);
+      put("real-rose", outLow, h * 0.75, halfLow * 2, tall, 470);
+      put("real-pen", w - outLow, h * 0.75, halfLow * 2, tall, 430);
+    } else {
+      // The rose lies under the words, or takes the coffee's place if there is no room
+      var lies = under >= 74;
+      put(lies ? "real-coffee" : "real-rose", w * 0.26, over / 2 + 4, w * 0.46, over - 6, 260);
+      put("real-candle", w * 0.76, over / 2 + 4, w * 0.4, over - 6, 230);
+      if (lies) put("real-rose-low", w / 2, h - under / 2, w * 0.8, under - 6, 320);
+    }
+  }
+
   // ---------- The real diary: leather, gold foil and gilt edges under live light, beside a burning candle ----------
   /**
    * Builds the desk in 3D behind the cover's words. "ready" gets { open(done), close(done), stop() } once it can be
@@ -990,7 +1052,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
       renderer.shadowMap.type = T.PCFSoftShadowMap;
       var scene = new T.Scene(), camera = new T.PerspectiveCamera(28, 1, 0.5, 90);
       scene.background = new T.Color(0x140c08);
-      var colours = [0, 3, 4, 5, 6];
+      var colours = [0, 3, 4, 5, 6, 7, 8, 9];
       function textures(images) {
         return images.map(function (img, n) {
           var t = new T.Texture(img);
@@ -1028,7 +1090,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
         var figure = img.closest("figure");
         return picture(img.src).then(function (photo) { return photo && { photo: photo, words: wordsIn(figure && figure.querySelector("figcaption")) }; });
       });
-      var extras = Promise.all([Promise.all(["lavender", "fern", "tape-gold", "tape-rose"].map(function (name) { return picture("/diary/" + name + ".webp?v=${PICTURE_VERSION}"); })), Promise.all(memories)]);
+      var extras = Promise.all([Promise.all(["lavender", "fern", "tape-gold", "tape-rose", "eucalyptus"].map(function (name) { return picture("/diary/" + name + ".webp?v=${PICTURE_VERSION}"); })), Promise.all(memories)]);
       var fontsIn = false, pressed = [], photos = [];
       extras.then(function (got) { pressed = got[0]; photos = got[1].filter(Boolean); });
       var lettering = Promise.all(fontsAdded).then(function () { return Promise.all([d.fonts.load("100px " + family, "Aa"), d.fonts.load("italic 600 50px " + display, "Aa"), d.fonts.load("700 40px " + hand, "Aa")]); }).catch(function () {}).then(function () { fontsIn = true; });
@@ -1037,7 +1099,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
         var all = textures(got[0]);
         // The inside of the book is hidden until it opens, so its paper and marbling come after the cover. Plain colours until then
         function plainly(colour) { var t = pictureOf(4, 4, function (c) { c.fillStyle = colour; c.fillRect(0, 0, 4, 4); }); t.colorSpace = T.SRGBColorSpace; return t; }
-        var tex = { color: all[0], normal: all[1], orm: all[2], desk: all[3], paper: plainly("#ece0c6"), marble: plainly("#4b211f"), strap: all[4], rose: all[5], leaves: all[6] }, papered = false;
+        var tex = { color: all[0], normal: all[1], orm: all[2], desk: all[3], things: all.slice(5), paper: plainly("#ece0c6"), marble: plainly("#4b211f"), strap: all[4], rose: all[8] }, papered = false;
         function inside(name, texture) {
           return picture("/diary/" + name + ".webp?v=${PICTURE_VERSION}").then(function (img) {
             if (!img) return false;
@@ -1076,71 +1138,25 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
           (parent || scene).add(m);
           return m;
         }
-        function V(x, y) { return new T.Vector2(x, y); }
-        function lathe(points, material, parent, x, y, z, detail) {
-          var m = add(new T.LatheGeometry(points.map(function (p) { return V(p[0], p[1]); }), detail || 72), material, parent, x, y, z);
-          m.rotation.x = Math.PI / 2;
-          return m;
-        }
         var brass = new T.MeshStandardMaterial({ color: 0xd2aa5c, metalness: 1, roughness: 0.27, side: T.DoubleSide });
 
         // ---------- The desk and what lies on it ----------
-        tex.desk.wrapS = tex.desk.wrapT = T.MirroredRepeatWrapping;
-        tex.desk.repeat.set(3, 2.4); tex.desk.offset.set(-1.13, -0.7);
+        tex.desk.wrapS = tex.desk.wrapT = T.RepeatWrapping;
+        tex.desk.repeat.set(2.6, 2.6); tex.desk.offset.set(0.2, 0.15);
         var woodBump = tex.desk.clone();
         woodBump.colorSpace = T.NoColorSpace; woodBump.needsUpdate = true;
-        var desk = add(new T.PlaneGeometry(36, 36), new T.MeshPhysicalMaterial({ map: tex.desk, color: 0xd8c2ae, bumpMap: woodBump, bumpScale: 1.6, roughness: 0.62, clearcoat: 0.1, clearcoatRoughness: 0.5 }));
+        var desk = add(new T.PlaneGeometry(36, 36), new T.MeshPhysicalMaterial({ map: tex.desk, color: 0xf2dfcf, bumpMap: woodBump, bumpScale: 0.7, roughness: 0.58, clearcoat: 0.16, clearcoatRoughness: 0.5 }));
         desk.castShadow = false;
-        function flat(texture, w, x, y, turn) {
-          var h = w * texture.image.height / texture.image.width;
-          var m = add(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: texture, transparent: true, roughness: 0.85, depthWrite: false }), scene, x, y, 0.02);
-          m.rotation.z = turn; m.castShadow = false;
+        // Photos, each with its own shadow. They are shown as they are: they already have their own light
+        var things = ${JSON.stringify(ON_DESK)}.map(function (name, n) {
+          var m = add(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: tex.things[n], transparent: true, depthWrite: false, toneMapped: false }), scene, 0, 0, 0.02);
+          m.castShadow = m.receiveShadow = false;
+          m.name = name;
           return m;
-        }
-        var leaves = flat(tex.leaves, 1.7, 0, 0, -0.95), rose = flat(tex.rose, 2.1, 0, 0, 0.5);
-
-        // Coffee
-        var cup = new T.Group(), china = new T.MeshPhysicalMaterial({ color: 0xcfc2ad, roughness: 0.24, clearcoat: 0.8, side: T.DoubleSide });
-        scene.add(cup);
-        lathe([[0, 0.03], [0.6, 0.03], [0.75, 0.1], [1.3, 0.24], [1.42, 0.3], [1.4, 0.33], [0.75, 0.17], [0, 0.14]], china, cup);
-        lathe([[0, 0.14], [0.42, 0.16], [0.68, 0.42], [0.8, 0.95], [0.82, 1.1], [0.78, 1.11], [0.75, 0.92], [0, 0.9]], china, cup);
-        [[1.41, 0.325], [0.8, 1.11]].forEach(function (r) { add(new T.TorusGeometry(r[0], 0.013, 8, 90), brass, cup, 0, 0, r[1]); });
-        var handle = add(new T.TorusGeometry(0.28, 0.062, 14, 40), china, cup, 0.98, 0.1, 0.68);
-        handle.rotation.set(1.2, 0.2, 0.2);
-        var latte = pictureOf(512, 512, function (c) {
-          var crema = c.createRadialGradient(256, 256, 60, 256, 256, 256);
-          crema.addColorStop(0, "#a5713f"); crema.addColorStop(0.8, "#7d4b26"); crema.addColorStop(1, "#472511");
-          c.fillStyle = crema; c.fillRect(0, 0, 512, 512);
-          [[112, "#efdcbd"], [86, "#99653a"], [68, "#f1e1c6"], [42, "#9f6b3d"], [26, "#f1e1c6"]].forEach(function (ring) {
-            c.fillStyle = ring[1]; c.beginPath();
-            for (var i = 0; i <= 80; i++) { var a = i / 80 * 6.2832, s = Math.sin(a); c.lineTo(256 + s * s * s * ring[0], 250 - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a) + 2.5) / 16 * ring[0]); }
-            c.fill();
-          });
         });
-        latte.colorSpace = T.SRGBColorSpace;
-        add(new T.CircleGeometry(0.76, 60), new T.MeshPhysicalMaterial({ map: latte, roughness: 0.5, clearcoat: 0.12 }), cup, 0, 0, 0.93);
-
-        // Fountain pen
-        var pen = new T.Group(), resin = new T.MeshPhysicalMaterial({ color: 0x0f2c25, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04 });
-        scene.add(pen);
-        [[[0, 4], [0.07, 3.98], [0.115, 3.88], [0.15, 3.3], [0.168, 2.3], [0.168, 1.2]], [[0.16, 1.16], [0.145, 0.95], [0.12, 0.66], [0.13, 0.6], [0.11, 0.56], [0, 0.56]]].forEach(function (points) {
-          add(new T.LatheGeometry(points.map(function (p) { return V(p[0], p[1]); }), 60), resin, pen);
-        });
-        [[1.2, 0.07, 0.174], [1.32, 0.024, 0.174], [3.2, 0.05, 0.16]].forEach(function (b) { add(new T.CylinderGeometry(b[2], b[2], b[1], 60), brass, pen, 0, b[0], 0); });
-        var nib = new T.PlaneGeometry(1, 1, 16, 30), np = nib.attributes.position;
-        for (var i = 0; i < np.count; i++) { var nu = np.getX(i) * 2, nv = np.getY(i) + 0.5, wide = 0.115 * Math.pow(nv, 0.7); np.setXYZ(i, nu * wide, nv * 0.62, 0.085 - nu * nu * wide * 0.5 - (1 - nv) * 0.05); }
-        nib.computeVertexNormals();
-        add(nib, brass, pen);
-
-        // A candle in a brass holder. Its light flickers over everything
-        var dish = new T.MeshStandardMaterial({ color: 0x8f6c30, metalness: 1, roughness: 0.42, side: T.DoubleSide });
-        var candle = new T.Group(), wax = new T.MeshPhysicalMaterial({ color: 0xd9c096, roughness: 0.6, emissive: 0xff8a2c, emissiveIntensity: 0.1 });
+        // The candle's light flickers over everything
+        var candle = new T.Group();
         scene.add(candle);
-        lathe([[0, 0.02], [1.0, 0.02], [1.16, 0.1], [1.2, 0.22], [1.14, 0.24], [1.06, 0.14], [0.5, 0.1], [0.46, 0.4], [0.5, 0.46], [0.42, 0.47], [0.4, 0.3], [0, 0.3]], dish, candle);
-        lathe([[0.36, 0.3], [0.37, 1.5], [0.34, 1.6], [0.27, 1.56], [0.12, 1.47], [0, 1.45]], wax, candle);
-        add(new T.CylinderGeometry(0.014, 0.018, 0.2, 8), new T.MeshBasicMaterial({ color: 0x1a0f08 }), candle, 0, 0, 1.54).rotation.x = Math.PI / 2;
-        var ring = add(new T.TorusGeometry(0.22, 0.045, 12, 40), dish, candle, 1.36, 0, 0.2);
-        ring.castShadow = false;
         function glowOf(stops) {
           return pictureOf(128, 128, function (c) {
             var g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -1154,20 +1170,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
           candle.add(s);
           return s;
         }
-        var halo = sprite(glowOf([[0, "rgba(255,190,100,.55)"], [0.25, "rgba(255,150,60,.2)"], [1, "rgba(255,120,40,0)"]]), 0, 0, 2, 5.4, 5.4);
-        var flameMap = pictureOf(96, 192, function (c) {
-          c.filter = "blur(3px)";
-          [["rgba(255,120,30,.85)", 1], ["rgba(255,196,84,1)", 0.74], ["#fff8df", 0.44]].forEach(function (f) {
-            var s = f[1], low = 176;
-            c.fillStyle = f[0]; c.beginPath(); c.moveTo(48, low - 160 * s);
-            c.bezierCurveTo(48 + 40 * s, low - 84 * s, 48 + 34 * s, low, 48, low);
-            c.bezierCurveTo(48 - 34 * s, low, 48 - 40 * s, low - 84 * s, 48, low - 160 * s);
-            c.fill();
-          });
-        });
-        flameMap.colorSpace = T.SRGBColorSpace;
-        var flame = sprite(flameMap, 0, 0, 1.62, 0.36, 0.78);
-        flame.center.set(0.5, 0.1);
+        var halo = sprite(glowOf([[0, "rgba(255,190,100,.5)"], [0.25, "rgba(255,150,60,.17)"], [1, "rgba(255,120,40,0)"]]), 0, 0, 0.1, 4.6, 4.6);
         var fire = new T.PointLight(0xff9238, 9, 14, 1.5);
         fire.position.set(0, 0, 3);
         candle.add(fire);
@@ -1255,12 +1258,12 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
         function bookplate(c) {
           c.strokeStyle = GOLD; c.lineWidth = 5; c.strokeRect(74, 66, 560, 862);
           c.lineWidth = 2; c.strokeRect(88, 80, 532, 834);
-          lay(c, tex.leaves.image, 226, 205, 88, -1.75); lay(c, tex.leaves.image, 482, 205, 88, 1.75);
+          lay(c, pressed[4], 226, 205, 88, -1.75); lay(c, pressed[4], 482, 205, 88, 1.75);
           heart(c, 354, 205, 24, WINE, true);
           if (herName) write(c, herName, inScript, 150, 354, 470, 450, 250, WINE);
           write(c, wordsIn(gate.querySelector(".foil-text")), inPrint, 58, 354, 630, 450, 80, GREEN);
           turned(c, 4, 0, 0, function () { flourish(c, 712); });
-          lay(c, tex.rose.image, 354, 826, 96, 0.5);
+          lay(c, tex.rose.image, 354, 822, 190, 0.1);
         }
         function notes(from) {
           return function (c) {
@@ -1290,7 +1293,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
         }
         function flower(n) {
           return function (c) {
-            var img = [tex.leaves.image, pressed[0], pressed[1], tex.rose.image][n] || tex.rose.image;
+            var img = [pressed[4], pressed[0], pressed[1], tex.rose.image][n] || tex.rose.image;
             lay(c, img, 350, 450, Math.min(360, 620 * img.width / img.height), n % 2 ? 0.16 : -0.18);
             if (pressed[2]) turned(c, 350, 560, -0.12, function () { shade(c, 4, 2, 0.35); c.drawImage(pressed[2], -110, -29, 220, 58); });
             write(c, captions[n] || love[n] || herName, byHand, 54, 350, 860, 520, 130, n % 2 ? WINE : GREEN);
@@ -1371,7 +1374,7 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
         if (!fontsIn) lettering.then(function () { foil.material.alphaMap = words(false); foil.material.bumpMap = words(true); });
 
         // The strap
-        var strap = add(new T.PlaneGeometry(W + 0.26, 0.475, 48, 1), new T.MeshPhysicalMaterial({ map: tex.strap, alphaTest: 0.5, transparent: false, roughness: 0.6, side: T.DoubleSide, clearcoat: 0.15 }), book, 0, -1.18, 0.755), strapRest = strap.geometry.attributes.position.array.slice();
+        var strap = add(new T.PlaneGeometry(W + 0.26, 0.475, 48, 1), new T.MeshPhysicalMaterial({ map: tex.strap, alphaTest: 0.5, transparent: false, bumpMap: tex.strap, bumpScale: 0.6, roughness: 0.66, side: T.DoubleSide, clearcoat: 0.08 }), book, 0, -1.18, 0.755), strapRest = strap.geometry.attributes.position.array.slice();
         var snap = add(new T.SphereGeometry(0.15, 40, 20, 0, 6.2832, 0, Math.PI / 2), brass, strap, 1.02, 0, 0.004);
         snap.rotation.x = Math.PI / 2; snap.scale.y = 0.42;
 
@@ -1400,33 +1403,44 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
         }
 
         // ---------- The film ----------
-        var END = 6.5, time = 0, speed = 0, goal = 0, onEnd = null, alive = true, running = false, last = 0, clock = 0, px = 0, py = 0, tx = 0, ty = 0, slow = 0, frames = 0, wide = 0, high = 0, home = { d: 20, y: 0 };
+        var END = 6.5, time = 0, speed = 0, goal = 0, onEnd = null, alive = true, running = false, last = 0, clock = 0, slow = 0, frames = 0, wide = 0, high = 0, put = null, home = { d: 20, y: 0 };
         var veil = gate.querySelector(".veil");
         function part(a, b, t) { t = Math.max(0, Math.min(1, (t - a) / (b - a))); return t * t * (3 - 2 * t); }
         function mix(a, b, k) { return a + (b - a) * k; }
         function fit() {
           var w = gate.clientWidth, h = gate.clientHeight;
-          if (!w || (w === wide && h === high)) return;
-          wide = w; high = h;
+          if (!w || (w === wide && h === high && put === onDesk)) return;
+          wide = w; high = h; put = onDesk;
           renderer.setSize(w, h, false);
           camera.aspect = w / h; camera.updateProjectionMatrix();
           // The diary sits exactly where the simple one is, so the words under it fit
           var box = place.getBoundingClientRect(), all = gate.getBoundingClientRect(), view = 2 * Math.tan(14 * Math.PI / 180);
           home.d = Math.max(H * 1.08 / (box.height / h) / view, W * 1.1 / (Math.min(box.width, w * 0.7) / h) / view);
           home.y = ((box.top + box.height / 2 - all.top) / h - 0.5) * home.d * view;
-          var halfW = home.d * view * w / h / 2, halfH = home.d * view / 2, top = home.y + halfH;
-          cup.position.set(Math.max(-halfW + 0.35, -4.6), Math.min(top - 1.0, 3.9), 0);
-          candle.position.set(Math.min(halfW - 0.75, 4.1), Math.min(top - 1.15, 3.55), 0);
-          leaves.position.set(Math.max(-halfW + 0.3, -3.9), -1.1, 0.02);
-          pen.position.set(Math.min(halfW - 1.5, 3.1), home.y - halfH + 0.55, 0.17);
-          pen.rotation.set(0, 0, -0.62);
-          rose.position.set(Math.max(-halfW + 0.75, -4.2), home.y - halfH + 1.45, 0.025);
+          // Each photo lies exactly where arrange() found room for it: the place on the desk seen at that point of the screen
+          camera.position.set(0, home.y - Math.sin(0.13) * home.d, 0.4 + Math.cos(0.13) * home.d);
+          camera.up.set(0, 1, 0); camera.lookAt(0, home.y, 0.35); camera.updateMatrixWorld();
+          function ground(x, y) {
+            var p = camera.position.clone().set(x / w * 2 - 1, 1 - y / h * 2, 0.5).unproject(camera).sub(camera.position);
+            return p.multiplyScalar((0.02 - camera.position.z) / p.z).add(camera.position);
+          }
+          things.forEach(function (m) {
+            var on = onDesk[m.name];
+            m.visible = !!on;
+            if (!on) return;
+            var left = ground(on.x - on.w / 2, on.y), right = ground(on.x + on.w / 2, on.y), above = ground(on.x, on.y - on.h / 2), below = ground(on.x, on.y + on.h / 2);
+            m.position.set((left.x + right.x) / 2, (above.y + below.y) / 2, 0.02);
+            m.scale.set(right.x - left.x, above.y - below.y, 1);
+          });
+          var lit = things[1];
+          candle.visible = lit.visible;
+          if (lit.visible) candle.position.set(lit.position.x + lit.scale.x * 0.02, lit.position.y + lit.scale.y * 0.09, 0);
         }
         function pose() {
           var t = time, undo = part(0.25, 1.5, t), opened = part(1.35, 3.35, t), dive = part(4.75, 6.4, t);
           // The strap springs open, curls up and slides away
           var sp = strap.geometry.attributes.position, curl = part(0.25, 0.95, t);
-          for (var i = 0; i < sp.count; i++) { var x = strapRest[i * 3], k = Math.max(0, (x + 1.2) / 2.8); sp.setXYZ(i, x - curl * k * k * 0.55, strapRest[i * 3 + 1], curl * k * k * 1.25 - Math.max(0, Math.abs(x) - 1.5) * 0.9 * (1 - undo)); }
+          for (var i = 0; i < sp.count; i++) { var x = strapRest[i * 3], k = Math.max(0, (x + 1.2) / 2.8); var past = Math.max(0, Math.abs(x) - 1.47) * (1 - undo); sp.setXYZ(i, x - curl * k * k * 0.55 - (x < 0 ? -1 : 1) * past * 0.72, strapRest[i * 3 + 1], curl * k * k * 1.25 - Math.min(past, 0.06) * 0.8 - Math.max(0, past - 0.06) * 3); }
           sp.needsUpdate = true; strap.geometry.computeVertexNormals();
           snap.position.z = 0.004 + curl * 0.8; snap.position.x = 1.02 - curl * 0.35; snap.rotation.y = -curl * 0.9;
           var gone = part(0.8, 1.75, t);
@@ -1445,20 +1459,18 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
           var view = 2 * Math.tan(14 * Math.PI / 180), across = wide / high, openD = Math.max(home.d * 1.04, across > 1 ? 0 : 6.6 / (view * across) * 0.82);
           var near = Math.min(2.45 / (view * across), 3.5 / view);
           var distance = mix(mix(home.d, openD, opened), near, dive), tilt = mix(mix(0.13, 0.5, part(0.5, 2.9, t) * (1 - part(3.7, 5.3, t))), 0, dive);
-          var sway = 1 - dive, aimX = mix(mix(0, across > 1 ? -1.2 : -0.75, part(1.5, 3.3, t)), 0.05, dive), aimY = mix(mix(home.y, 0, part(1, 3, t)), 0, dive);
-          camera.position.set(aimX + (px * 0.55 + Math.sin(clock * 0.35) * 0.14) * sway + Math.sin(opened * Math.PI) * 0.9, aimY - Math.sin(tilt) * distance - py * 0.45 * sway, 0.4 + Math.cos(tilt) * distance);
+          var aimX = mix(mix(0, across > 1 ? -1.2 : -0.75, part(1.5, 3.3, t)), 0.05, dive), aimY = mix(mix(home.y, 0, part(1, 3, t)), 0, dive);
+          camera.position.set(aimX + Math.sin(opened * Math.PI) * 0.9, aimY - Math.sin(tilt) * distance, 0.4 + Math.cos(tilt) * distance);
           camera.up.set(0, 1, 0);
           camera.lookAt(aimX, aimY, 0.35);
 
-          // Her finger (or time) moves the light, and the gold answers
-          key.position.set(-5.2 + px * 3.4 + Math.sin(clock * 0.42) * 1.1, 6.4 - py * 2.4, 13);
+          // The light stays still. Only the gold glints a little, by itself
+          key.position.set(-5.2, 6.4, 13);
           key.target.position.set(0.2, -0.3, 0);
-          scene.environmentRotation.set(py * 0.34 + Math.sin(clock * 0.3) * 0.06, px * 0.6 + Math.sin(clock * 0.45) * 0.2 + t * 0.12, 0);
+          scene.environmentRotation.set(Math.sin(clock * 0.3) * 0.04, Math.sin(clock * 0.45) * 0.1 + t * 0.12, 0);
           var flick = 1 + Math.sin(clock * 11) * 0.05 + Math.sin(clock * 23.7) * 0.04 + Math.sin(clock * 5.3) * 0.05;
           fire.intensity = 9 * flick;
           fire.position.set(Math.sin(clock * 7) * 0.05, Math.cos(clock * 9) * 0.05, 3);
-          flame.scale.set(0.36 * (2 - flick), 0.78 * flick, 1);
-          flame.material.rotation = Math.sin(clock * 3.1) * 0.05;
           halo.material.opacity = 0.42 * flick;
           if (veil) veil.style.opacity = part(5.55, 6.4, t).toFixed(3);
         }
@@ -1480,7 +1492,6 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
             if (slow > 16 && sharp > 0.85) { sharp = Math.max(0.85, sharp * 0.78); renderer.setPixelRatio(sharp); wide = 0; }
             frames = slow = 0;
           }
-          px += (tx - px) * Math.min(1, step * 4); py += (ty - py) * Math.min(1, step * 4);
           if (speed) {
             time += step * speed;
             var turned = Math.floor((time - 2.9) / (1.9 / PAGES));
@@ -1494,7 +1505,6 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
           renderer.render(scene, camera);
         }
         function wake() { if (!running && alive) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
-        gate.addEventListener("pointermove", function (e) { tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
         canvas.addEventListener("webglcontextlost", function (e) {
           e.preventDefault();
           if (!alive) return;
@@ -1534,6 +1544,11 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   function begin() { root.classList.remove("hold"); root.classList.add("begun"); afterOpening.splice(0).forEach(function (run) { run(); }); }
   var closeDiary = null;
   feature("#gate", function (gate) {
+    function again() { if (!gate.hidden) arrange(gate); }
+    again();
+    addEventListener("resize", again);
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(again);
+    Promise.all(fontsAdded).then(function () { return d.fonts.ready; }).then(again).catch(function () {});
     if (!shown(gate) || (window.storylyPreview && window.storylyPreview.opened)) { gate.hidden = true; }
     var volume = gate.querySelector(".volume"), front = gate.querySelector(".front"), strap = gate.querySelector(".buckle"), veil = gate.querySelector(".veil"), button = gate.querySelector(".gate-btn"), turns = $$(".turn", gate);
     var running = [], timers = [], busy = false, skip = null, real = null, late = false, coming = false, wanted = false;
@@ -2276,15 +2291,14 @@ ${STILLS.map(([name, media]) => `<link rel="preload" as="image" fetchpriority="h
   });
 
   // ---------- Everything that follows the scroll, once per frame ----------
-  var lastY = scrollY, gilt = d.getElementById("gilt"), finger = 0, bright = $$(".name, .portrait, .polaroid");
-  addEventListener("pointermove", function (e) { finger = e.clientX / innerWidth; if (!queued && !reduce) { queued = true; requestAnimationFrame(follow); } }, { passive: true });
+  var lastY = scrollY, gilt = d.getElementById("gilt"), bright = $$(".name, .portrait, .polaroid");
   function follow() {
     queued = false;
     var room = root.scrollHeight - innerHeight;
     mark.style.setProperty("--read", room > 0 ? Math.max(0, Math.min(1, scrollY / room)).toFixed(4) : 0);
     if (!reduce) {
-      var shine = scrollY / 520 + finger * 0.5, wave = 0.5 + 0.5 * Math.sin(shine * 1.9);
-      bright.forEach(function (el) { var b = el.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) el.style.setProperty("--shine", (0.5 + 0.5 * Math.sin(b.top / 170 + finger * 2.6)).toFixed(3)); });
+      var shine = scrollY / 520, wave = 0.5 + 0.5 * Math.sin(shine * 1.9);
+      bright.forEach(function (el) { var b = el.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) el.style.setProperty("--shine", (0.5 + 0.5 * Math.sin(b.top / 170)).toFixed(3)); });
       if (gilt) gilt.setAttribute("gradientTransform", "translate(" + (wave * 200 - 100).toFixed(1) + " 0)");
     }
     if (swing) swing((scrollY - lastY) / 130);

@@ -3,8 +3,8 @@
 // Previewing and using a template, in popups over the page that lists the templates:
 //   Preview   the template on every device, full screen
 //   Use       who it is for (becomes the link and QR code) and its date, then
-//               users fill in the details with a live preview (SitePageForm);
-//               admins confirm the name and go straight to the full editor
+//               the page opens in the simple editor, where pressing something changes it.
+//               Admins confirm the name first: their page is created, so its whole design can be changed
 //
 //   const { open, popup } = useTemplatePopup(template, signedIn);
 //   <button onClick={() => open("preview")}>Preview</button> … {popup}
@@ -18,9 +18,8 @@ import { createMySitePage } from "@/app/(app)/(user)/_actions/pages";
 import { openTemplate, type OpenedTemplate } from "@/app/(app)/(user)/_actions/templates";
 import { ConfirmNameDialog } from "@/components/app/confirm-name-dialog";
 import { PreviewDialog } from "@/components/app/live-preview";
-import { SitePageForm } from "@/components/app/site-page-form";
+import { PagePartsEditor } from "@/components/page-editor/editors";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, Input } from "@/components/ui/form-controls";
 import { Spinner } from "@/components/ui/loader";
@@ -176,7 +175,6 @@ function UseTemplate({
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const defaults = useDefaults(structure);
   const slug = nameSlug(name);
 
@@ -192,27 +190,14 @@ function UseTemplate({
 
   if (step === "details") {
     return (
-      <>
-        {/* Escape doesn't close this one: it would throw away everything typed */}
-        <Popup wide title={template.name} onClose={() => setLeaving(true)}>
-          <SitePageForm
-            mode={{ type: "create", templateId: template.id, onBack: () => setStep("name") }}
-            name={cleanName(name)}
-            title={template.name}
-            structure={structure}
-            initial={{ values: defaults, eventDate, wishEmail: "" }}
-            mailReady={mailReady}
-          />
-        </Popup>
-        <ConfirmDialog
-          open={leaving}
-          title="Close without creating the page?"
-          message="What you filled in here will be lost."
-          confirmLabel="Close"
-          onCancel={() => setLeaving(false)}
-          onConfirm={onClose}
-        />
-      </>
+      <PagePartsEditor
+        mode={{ type: "create", templateId: template.id, onBack: () => setStep("name") }}
+        name={cleanName(name)}
+        structure={structure}
+        initial={{ values: defaults, eventDate, wishEmail: "" }}
+        mailReady={mailReady}
+        onExit={onClose}
+      />
     );
   }
 
@@ -288,16 +273,14 @@ function UseTemplate({
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]';
 
-/** A dialog box, or (wide) a full-screen one with room for a form and its preview. */
+/** A dialog box. */
 function Popup({
   title,
-  wide,
   locked,
   onClose,
   children,
 }: {
   title: string;
-  wide?: boolean;
   /** Another dialog is open on top, so Escape and clicks outside belong to that one. */
   locked?: boolean;
   onClose: () => void;
@@ -312,11 +295,11 @@ function Popup({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[80] flex bg-zinc-950/50 ${wide ? "" : "items-end justify-center sm:items-center sm:p-4"}`}
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-zinc-950/50 sm:items-center sm:p-4"
       onPointerDown={(e) => {
         // With the calendar open, a click outside only closes the calendar
         const calendar = document.querySelector('[role="grid"], [data-popover]');
-        if (e.target === e.currentTarget && !wide && !locked && !calendar) onClose();
+        if (e.target === e.currentTarget && !locked && !calendar) onClose();
       }}
     >
       <div
@@ -328,7 +311,7 @@ function Popup({
         onKeyDown={(e) => {
           // The calendar and other dialogs are portals: their keys arrive here too, but are not for this box
           if (!box.current?.contains(e.target as Node)) return;
-          if (e.key === "Escape" && !wide && !locked) onClose();
+          if (e.key === "Escape" && !locked) onClose();
           if (e.key !== "Tab") return;
           const stops = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent);
           const [first, last] = [stops[0], stops[stops.length - 1]];
@@ -338,14 +321,10 @@ function Popup({
           (e.shiftKey ? last : first)?.focus();
         }}
         className={
-          wide
-            ? "flex w-full flex-col bg-zinc-50 outline-hidden"
-            : "flex max-h-[92dvh] w-full max-w-lg animate-fade-in flex-col rounded-t-3xl bg-white shadow-2xl outline-hidden sm:rounded-3xl"
+          "flex max-h-[92dvh] w-full max-w-lg animate-fade-in flex-col rounded-t-3xl bg-white shadow-2xl outline-hidden sm:rounded-3xl"
         }
       >
-        <div
-          className={`flex shrink-0 items-center justify-between gap-3 ${wide ? "border-b border-zinc-200 bg-white px-4 py-3 sm:px-6" : "px-6 pt-5"}`}
-        >
+        <div className="flex shrink-0 items-center justify-between gap-3 px-6 pt-5">
           <h2 id={titleId} className="min-w-0 truncate text-lg font-semibold text-zinc-900">
             {title}
           </h2>
@@ -359,9 +338,7 @@ function Popup({
             <X size={20} aria-hidden />
           </button>
         </div>
-        <div className={wide ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : "overflow-y-auto p-6 pt-3"}>
-          {wide ? <div className="mx-auto max-w-7xl p-4 sm:p-6">{children}</div> : children}
-        </div>
+        <div className="overflow-y-auto p-6 pt-3">{children}</div>
       </div>
     </div>,
     document.body,

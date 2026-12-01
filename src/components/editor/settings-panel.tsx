@@ -21,6 +21,43 @@ export type TemplateDetails = {
   thumbnailUrl: string;
 };
 
+export function TemplateDetailsForm({ template }: { template: TemplateDetails }) {
+  return (
+    <ActionForm action={saveTemplateDetails.bind(null, template.id)} className="space-y-3">
+      <Field label="Name">
+        <Input name="name" defaultValue={template.name} required maxLength={60} />
+      </Field>
+      <Field label="Category">
+        <FormDropdown
+          name="category"
+          label="Category"
+          defaultValue={template.category}
+          options={TEMPLATE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+        />
+      </Field>
+      <Field label="Description">
+        <Textarea name="description" defaultValue={template.description} rows={3} maxLength={300} />
+      </Field>
+      <Field
+        label="Thumbnail"
+        hint={template.thumbnailUrl ? "Choose a file to replace it." : "Shown on the template card."}
+      >
+        {template.thumbnailUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={template.thumbnailUrl} alt="" className="mb-2 aspect-video w-full rounded-lg object-cover" />
+        )}
+        <input
+          name="thumbnail"
+          type="file"
+          accept="image/*"
+          className="block w-full text-xs text-zinc-600 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-xs file:font-medium"
+        />
+      </Field>
+      <SubmitButton className="w-full">Save details</SubmitButton>
+    </ActionForm>
+  );
+}
+
 export function SettingsPanel({ template }: { template: TemplateDetails }) {
   const { doc, select } = useEditor();
   const slots = doc ? Array.from(doc.querySelectorAll<HTMLElement>(`[${SLOT_ATTR}]`)) : [];
@@ -28,38 +65,7 @@ export function SettingsPanel({ template }: { template: TemplateDetails }) {
   return (
     <div>
       <PanelSection title="Details">
-        <ActionForm action={saveTemplateDetails.bind(null, template.id)} className="space-y-3">
-          <Field label="Name">
-            <Input name="name" defaultValue={template.name} required maxLength={60} />
-          </Field>
-          <Field label="Category">
-            <FormDropdown
-              name="category"
-              label="Category"
-              defaultValue={template.category}
-              options={TEMPLATE_CATEGORIES.map((c) => ({ value: c, label: c }))}
-            />
-          </Field>
-          <Field label="Description">
-            <Textarea name="description" defaultValue={template.description} rows={3} maxLength={300} />
-          </Field>
-          <Field
-            label="Thumbnail"
-            hint={template.thumbnailUrl ? "Choose a file to replace it." : "Shown on the template card."}
-          >
-            {template.thumbnailUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={template.thumbnailUrl} alt="" className="mb-2 aspect-video w-full rounded-lg object-cover" />
-            )}
-            <input
-              name="thumbnail"
-              type="file"
-              accept="image/*"
-              className="block w-full text-xs text-zinc-600 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-xs file:font-medium"
-            />
-          </Field>
-          <SubmitButton className="w-full">Save details</SubmitButton>
-        </ActionForm>
+        <TemplateDetailsForm template={template} />
       </PanelSection>
 
       <PanelSection title={`Editable by users (${slots.length})`}>

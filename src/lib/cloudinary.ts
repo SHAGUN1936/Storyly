@@ -1,6 +1,7 @@
 // Photo and video uploads to Cloudinary.
 
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { v2 as cloudinary, type UploadApiResponse } from "cloudinary";
 import { HttpError } from "./http";
 
@@ -32,6 +33,29 @@ export async function uploadToCloudinary(file: Blob | Buffer, folder: string): P
       )
       .end(bytes);
   });
+}
+
+/** What may be uploaded. Cloudinary checks the file itself, not only its name. */
+const FORMATS = "jpg,jpeg,png,gif,webp,mp4,mov,webm";
+
+/**
+ * What a browser needs to upload one file itself. Everything is signed, so nothing can be changed. The file's name is
+ * chosen here and nothing is overwritten, so each permission works for one file. It ends after an hour.
+ */
+export function allowUpload(folder: string) {
+  const { utils } = client();
+  const { cloud_name, api_key, api_secret } = cloudinary.config();
+  const signed = {
+    allowed_formats: FORMATS,
+    folder,
+    overwrite: "false",
+    public_id: randomUUID(),
+    timestamp: String(Math.floor(Date.now() / 1000)),
+  };
+  return {
+    url: `https://api.cloudinary.com/v1_1/${cloud_name}/auto/upload`,
+    fields: { ...signed, api_key: String(api_key), signature: utils.api_sign_request(signed, String(api_secret)) },
+  };
 }
 
 /** Cloudinary URL with a transform applied, e.g. thumbnailOf(url) -> 400x300 crop. */

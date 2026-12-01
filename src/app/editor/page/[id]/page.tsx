@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { TemplateEditor } from "@/components/editor/template-editor";
+import { PageDesignEditor } from "@/components/page-editor/editors";
 import { requireAdmin } from "@/lib/auth";
 import { HttpError } from "@/lib/http";
 import { mailEnabled } from "@/lib/mail";
@@ -11,7 +11,7 @@ import { getMyPage } from "@/server/pages";
 
 export const metadata: Metadata = { title: "Page editor" };
 
-// The full editor for one of an admin's own published pages. Everyone else uses the simple form.
+// One of an admin's own published pages: everything on it can be changed. Everyone else changes its editable parts.
 export default async function PageEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
   const page = await getMyPage((await params).id, admin.id).catch((err) => {
@@ -26,7 +26,7 @@ export default async function PageEditorPage({ params }: { params: Promise<{ id:
 
   const slots = isJsonObject(customizations.slots) ? customizations.slots : {};
   return (
-    <TemplateEditor
+    <PageDesignEditor
       page={{
         id: page.id,
         name: page.recipientName ?? "",
@@ -35,16 +35,8 @@ export default async function PageEditorPage({ params }: { params: Promise<{ id:
         hasWishForm: hasWishForm(structure),
         mailReady: mailEnabled(),
       }}
-      template={{
-        id: page.templateId,
-        name: page.recipientName ? `For ${page.recipientName}` : "Your page",
-        category: "",
-        description: "",
-        thumbnailUrl: "",
-        published: true,
-        // The design with the details already filled in
-        document: applySlotValues(structure, slots, page.recipientName),
-      }}
+      // The design with the details already filled in
+      document={applySlotValues(structure, slots, page.recipientName)}
     />
   );
 }

@@ -18,10 +18,8 @@ export const WISH_MAX = 1000;
 /** Largest photo/video a user can upload. */
 export const UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
-/** Songs: file types and largest size. */
-export const AUDIO_EXTENSIONS = /\.(mp3|m4a|aac|wav|ogg|opus)$/i;
-export const AUDIO_ACCEPT = "audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus";
-export const AUDIO_MAX_BYTES = 20 * 1024 * 1024;
+/** Sound files people have. Some come without a type, or as video (WhatsApp's .mpeg on Windows). */
+export const AUDIO_ACCEPT = "audio/*,.mp3,.mpeg,.mpga,.m4a,.aac,.ogg,.oga,.opus,.wav,.weba,.webm,.amr,.3gp,.mp4,.flac";
 
 /** Photo and video types accepted by the upload endpoint. */
 export const UPLOAD_EXTENSIONS = /\.(jpe?g|png|gif|webp|mp4|mov|webm)$/i;

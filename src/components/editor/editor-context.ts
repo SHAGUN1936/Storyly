@@ -5,6 +5,7 @@
 // call commit() after changing it, which records an undo step and re-renders the panels.
 
 import { createContext, useContext } from "react";
+import type { SongStep } from "@/components/app/song-picker";
 
 export type Device = "desktop" | "tablet" | "mobile";
 
@@ -31,6 +32,8 @@ export type EditorApi = {
   pickTarget: (onPick: (el: HTMLElement) => void) => void;
   /** Opens the Music panel. A page has one song, so this is the only place to change it. */
   openMusic: () => void;
+  /** While a song is being changed, everything but the Music panel is frozen. */
+  onSongStep: (step: SongStep) => void;
   /** True while an element is being chosen that way. */
   picking: boolean;
   /** Switch page (closes any popup) or open/close a popup. */
