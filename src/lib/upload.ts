@@ -3,6 +3,8 @@
 // Files don't go through this site: Vercel refuses any request over 4.5 MB. The site only checks who is asking and
 // gives permission for one file (see /api/uploads).
 
+import { lightVideo } from "./video";
+
 export type UploadPermission = { url: string; fields: Record<string, string> };
 
 /** Returns the file's address. `onProgress` gets 0 to 100. Failures are errors with a message to show. */
@@ -18,7 +20,14 @@ export async function uploadFile(file: File, onProgress?: (percent: number) => v
   const body = new FormData();
   for (const [name, value] of Object.entries(permission.fields)) body.append(name, value);
   body.append("file", file);
-  return send(permission.url, body, onProgress);
+  const address = await send(permission.url, body, onProgress);
+  // Cloudinary makes a video's lighter copy when it is first asked for. Asked for now, it is ready for visitors
+  const light = lightVideo(address);
+  if (light !== address)
+    void fetch(light)
+      .then((copy) => copy.arrayBuffer())
+      .catch(() => {});
+  return address;
 }
 
 /** fetch() can't report upload progress, so this uses the older way. */
