@@ -65,6 +65,26 @@ function readKeys(): Keys | null {
   return { data: derive("storyly data v1"), lookup: derive("storyly lookup v1") };
 }
 
+let warned = false;
+
+/**
+ * Whether encrypted rows can be looked for. Without a usable key they can't, but rows saved before encryption still
+ * can: signing in and opening shared pages must not stop working. Saving is different, and is refused without a key.
+ */
+function canFindEncrypted() {
+  let problem = "DATA_ENCRYPTION_KEY is missing.";
+  try {
+    if (readKeys()) return true;
+  } catch (err) {
+    problem = (err as Error).message;
+  }
+  if (!warned && process.env.NODE_ENV === "production") {
+    warned = true;
+    console.error(`[personal-data] ${problem} Nothing personal can be saved, and encrypted rows can't be found.`);
+  }
+  return false;
+}
+
 /** Encrypts one value. `field` is "Model.field"; the value can only be decrypted as that field. */
 function seal(plain: string, field: string, protection: Protection, keys: Keys) {
   const iv =
@@ -161,7 +181,7 @@ export function lookupConditions(model: string, where: unknown): unknown[] {
   if (!name) return [where];
   const value = where[name];
   if (typeof value !== "string") throw new Error(`Find ${model} by the exact ${name}.`);
-  const sealed = encryptField(model, name, value);
+  const sealed = canFindEncrypted() ? encryptField(model, name, value) : value;
   if (isEncrypted(value)) return sealed === value ? [] : [{ ...where, [name]: sealed }];
   return sealed === value ? [where] : [{ ...where, [name]: sealed }, where];
 }
