@@ -2,6 +2,8 @@
 // Each is a complete page whose personal parts are already marked with data-storyly-slot.
 
 import "server-only";
+import { BIRTHDAY_MAALKIN } from "./starter-birthday-maalkin";
+import { MAALKIN_DIARY } from "./starter-maalkin-diary";
 
 /** Neutral "add your photo" placeholder, embedded so starters work without uploads. */
 const PHOTO_PLACEHOLDER =
@@ -147,6 +149,22 @@ export const STARTERS = [
     category: "Birthday",
     description: "A bold birthday invite with a headline, photo and the date, time and place.",
     html: BIRTHDAY,
+  },
+  {
+    id: "birthday-maalkin",
+    name: "Birthday — Maalkin Special",
+    category: "Birthday",
+    description:
+      "A cute pastel Hinglish birthday wish: a 3D teddy to hug, a box of chocolates, a rose opening, photos and videos, a cake to blow out, a heartfelt apology, a reply that reaches you by email, a letter and fireworks.",
+    html: BIRTHDAY_MAALKIN,
+  },
+  {
+    id: "maalkin-diary",
+    name: "Maalkin Ki Diary",
+    category: "Birthday",
+    description:
+      "A premium, romantic Hinglish scrapbook: a leather diary that opens on a desk, a heartfelt apology that mends a torn page, an entry a pen writes, an album with bending pages, polaroids on a string, a pop-up birthday cake, a sealed love letter, promises, and a reply that reaches you by email.",
+    html: MAALKIN_DIARY,
   },
 ] as const;
 

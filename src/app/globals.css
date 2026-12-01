@@ -195,3 +195,36 @@
     letter-spacing: -0.025em;
   }
 }
+
+/* The full-screen editor is dark. While it is open, the greys are turned around for the whole document, so its
+   panels, and the menus and dialogs that open over them, all match without dark: classes.
+   zinc-950 stays black: it dims the page behind dialogs. The page being edited is in an iframe and is not affected. */
+@keyframes booth-flash {
+  from {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+:root:has([data-editor-theme="dark"]) {
+  color-scheme: dark;
+  scrollbar-color: #3f3f46 transparent;
+  --color-white: #0e0e10;
+  --color-zinc-50: #151518;
+  --color-zinc-100: #1d1d21;
+  --color-zinc-200: #2b2b31;
+  --color-zinc-300: #43434b;
+  --color-zinc-400: #85858f;
+  --color-zinc-500: #9d9da8;
+  --color-zinc-600: #bdbdc6;
+  --color-zinc-700: #d4d4da;
+  --color-zinc-800: #e6e6ea;
+  --color-zinc-900: #fafafa;
+  --color-zinc-950: #000;
+  --color-red-50: #35151a;
+  --color-red-200: #7f2b34;
+  --color-red-600: #f8717a;
+  --color-red-700: #fca5ab;
+}

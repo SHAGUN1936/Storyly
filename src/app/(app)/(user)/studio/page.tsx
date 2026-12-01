@@ -12,7 +12,12 @@ export const metadata: Metadata = { title: "Studio" };
 
 // The signed-in home: pick a template to start a new page.
 export default async function StudioPage() {
-  const [user, templates] = await Promise.all([requireUser(), listPublishedTemplates()]);
+  const user = await requireUser();
+  // Admins also see draft templates here (marked "Draft"), to try them before publishing
+  const isAdmin = user.role === "admin";
+  const templates = (await listPublishedTemplates(undefined, { includeDrafts: isAdmin })).map((t) =>
+    "published" in t && !t.published ? { ...t, name: `${t.name} (Draft)` } : t,
+  );
 
   return (
     <AppPage

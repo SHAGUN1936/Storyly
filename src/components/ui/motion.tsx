@@ -252,7 +252,11 @@ export function Spotlight({
   );
 }
 
-/** Leans gently towards the mouse in 3D, and settles back when it leaves. <Tilt>…</Tilt> */
+/**
+ * Leans gently towards the mouse in 3D, and settles back when it leaves. <Tilt>…</Tilt>
+ * Its content stays flat on it (no "preserve-3d"): otherwise the browser ignores which part is in front,
+ * and pressing a button on top of a card presses the card instead.
+ */
 export function Tilt({
   children,
   className,
@@ -274,7 +278,7 @@ export function Tilt({
     <div className={className} style={{ perspective: 900 }}>
       <motion.div
         ref={ref}
-        style={reduce ? undefined : { rotateX, rotateY, transformStyle: "preserve-3d" }}
+        style={reduce ? undefined : { rotateX, rotateY }}
         onMouseMove={(e) => {
           const r = ref.current!.getBoundingClientRect();
           x.set((e.clientX - r.left) / r.width - 0.5);

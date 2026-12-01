@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { StorylyLogo } from "@/components/brand/logo";
-import { SiteFrame } from "@/components/site-frame";
+import { SharedSitePage } from "@/components/shared-site-page";
 import { isJsonObject } from "@/lib/structure";
-import { applySlotValues, isSiteStructure } from "@/lib/site-template";
+import { applySlotValues, isSiteStructure, removeWishForm } from "@/lib/site-template";
 import { getSharedPage } from "@/server/pages";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -22,18 +22,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-// The public share link (/watch/<slug>). The page fills the whole screen.
+// A shared page, at /for/<slug> and at its older address /watch/<slug>. It fills the whole screen.
 export default async function WatchPage({ params }: Props) {
-  const page = await load((await params).slug);
+  const { slug } = await params;
+  const page = await load(slug);
   if (!page) notFound();
 
   const snapshot = page.customizations.structureSnapshot;
   const values = isJsonObject(page.customizations.slots) ? page.customizations.slots : {};
 
   if (isSiteStructure(snapshot)) {
+    const html = applySlotValues(snapshot, values, page.recipientName);
     return (
       <main className="fixed inset-0">
-        <SiteFrame html={applySlotValues(snapshot, values)} title={page.template?.name ?? "Shared page"} />
+        <SharedSitePage
+          html={page.acceptsWishes ? html : removeWishForm(html)}
+          title={page.template?.name ?? "Shared page"}
+          slug={slug}
+          acceptsReplies={page.acceptsWishes}
+        />
       </main>
     );
   }

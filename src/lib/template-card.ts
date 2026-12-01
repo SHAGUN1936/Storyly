@@ -29,8 +29,3 @@ export function toTemplateCard(t: {
     sourceType: t.sourceType,
   };
 }
-
-/** Link to a template's detail page. Community templates carry ?src=BuilderTemplate. */
-export function templateHref(t: Pick<TemplateCardData, "id" | "sourceType">) {
-  return t.sourceType === "BuilderTemplate" ? `/template/${t.id}?src=BuilderTemplate` : `/template/${t.id}`;
-}

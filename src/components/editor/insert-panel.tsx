@@ -36,7 +36,7 @@ import { BLOCK_MIME } from "./editor-canvas";
 import { PanelSection } from "./controls";
 import { useEditor } from "./editor-context";
 
-const ICONS: Record<string, LucideIcon> = {
+export const BLOCK_ICONS: Record<string, LucideIcon> = {
   "rsvp-form": ClipboardList,
   music: Music,
   faq: HelpCircle,
@@ -67,7 +67,7 @@ const ICONS: Record<string, LucideIcon> = {
 const GROUPS: BlockGroup[] = ["Basics", "Layout", "Smart"];
 
 export function InsertPanel() {
-  const { insertHtml } = useEditor();
+  const { insertHtml, openMusic } = useEditor();
   const [custom, setCustom] = useState("");
 
   return (
@@ -79,17 +79,21 @@ export function InsertPanel() {
         <PanelSection key={group} title={group}>
           <div className="grid grid-cols-3 gap-1.5">
             {BLOCKS.filter((b) => b.group === group).map((block) => {
-              const Icon = ICONS[block.id] ?? Rows3;
+              const Icon = BLOCK_ICONS[block.id] ?? Rows3;
               return (
                 <button
                   key={block.id}
                   type="button"
-                  draggable
+                  draggable={block.id !== "music"}
                   onDragStart={(e) => {
                     e.dataTransfer.setData(BLOCK_MIME, block.id);
                     e.dataTransfer.effectAllowed = "copy";
                   }}
-                  onClick={() => insertHtml(block.html, undefined, { countdown: block.countdown })}
+                  onClick={() =>
+                    block.id === "music"
+                      ? openMusic()
+                      : insertHtml(block.html, undefined, { countdown: block.countdown })
+                  }
                   className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white p-1 text-center text-[11px] leading-tight text-zinc-700 transition hover:border-zinc-900 hover:text-zinc-900 active:scale-95"
                 >
                   <Icon size={18} strokeWidth={1.6} aria-hidden />

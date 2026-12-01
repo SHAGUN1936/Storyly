@@ -4,8 +4,10 @@
 
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toHex } from "@/lib/editor/dom";
+import { Dropdown, type DropdownOption } from "@/components/ui/dropdown";
+import { formatColor, parseColor } from "@/lib/editor/color";
 import { cn } from "@/lib/utils";
+import { CHECKS, ColorPicker } from "./color-picker";
 
 const input =
   "h-8 w-full min-w-0 rounded-md border border-zinc-200 bg-white px-2 text-xs text-zinc-900 transition " +
@@ -31,7 +33,7 @@ export function PanelSection({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex flex-1 items-center gap-1.5 py-3 text-left text-xs font-semibold tracking-wide text-zinc-500 uppercase hover:text-zinc-900"
+          className="flex flex-1 items-center gap-1.5 py-3 text-left text-xs font-semibold text-zinc-700 hover:text-zinc-900"
         >
           <ChevronDown size={14} className={cn("transition-transform", !open && "-rotate-90")} aria-hidden />
           {title}
@@ -49,6 +51,54 @@ export function Row({ label, compact, children }: { label: string; compact?: boo
     <div className={cn("grid items-center gap-2", compact ? "grid-cols-[44px_1fr]" : "grid-cols-[84px_1fr]")}>
       <span className="truncate text-xs text-zinc-500">{label}</span>
       <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+/** A Row for one number: drag its label left or right to change it (Shift = by 10), or type. */
+export function NumberRow({
+  label,
+  compact,
+  value,
+  onCommit,
+  placeholder,
+}: {
+  label: string;
+  compact?: boolean;
+  value: string;
+  onCommit: (value: string) => void;
+  placeholder?: string;
+}) {
+  const number = value.match(/^(-?\d*\.?\d+)([a-z%]*)$/i);
+  return (
+    <div className={cn("grid items-center gap-2", compact ? "grid-cols-[44px_1fr]" : "grid-cols-[84px_1fr]")}>
+      <span
+        title={number ? `${label}: drag to change` : label}
+        onPointerDown={(e) => {
+          if (!number || e.button !== 0) return;
+          e.preventDefault();
+          const target = e.currentTarget;
+          const from = e.clientX;
+          target.setPointerCapture(e.pointerId);
+          target.onpointermove = (now) => {
+            const by = Math.round((now.clientX - from) / 2) * (now.shiftKey ? 10 : 1);
+            // Numbers like a line height of 1.5 move in small steps
+            const step = number[2] ? 1 : 0.1;
+            onCommit(`${Math.round((Number(number[1]) + by * step) * 10) / 10}${number[2]}`);
+          };
+          target.onlostpointercapture = () => {
+            target.onpointermove = null;
+            target.onlostpointercapture = null;
+          };
+        }}
+        className={cn(
+          "truncate text-xs text-zinc-500 select-none",
+          number && "cursor-ew-resize touch-none hover:text-zinc-900",
+        )}
+      >
+        {label}
+      </span>
+      <TextInput value={value} onCommit={onCommit} placeholder={placeholder} title={label} />
     </div>
   );
 }
@@ -147,26 +197,21 @@ export function TextArea({
   );
 }
 
+/** A small dropdown. A value that is not in the list is still shown. */
 export function SelectInput({
   value,
   options,
   onChange,
+  label = "Choose",
+  onOpen,
 }: {
   value: string;
-  options: { value: string; label: string }[];
+  options: DropdownOption[];
   onChange: (value: string) => void;
+  label?: string;
+  onOpen?: () => void;
 }) {
-  const known = options.some((o) => o.value === value);
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={cn(input, "cursor-pointer pr-1")}>
-      {!known && <option value={value}>{value || "—"}</option>}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
+  return <Dropdown size="sm" label={label} value={value} options={options} onChange={onChange} onOpen={onOpen} />;
 }
 
 /** Row of buttons where one is active (alignment, direction…). */
@@ -191,7 +236,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             "flex h-7 flex-1 items-center justify-center rounded text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900",
-            value === o.value && "bg-white text-zinc-900 shadow-xs",
+            value === o.value && "bg-zinc-200 text-zinc-900",
           )}
         >
           {o.icon ?? o.label}
@@ -201,27 +246,45 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Colour picker + hex field. An empty value means "not set". */
-export function ColorInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const hex = toHex(value);
+/** Colour picker + text field. An empty value means "not set". */
+export function ColorInput({
+  value,
+  onChange,
+  label = "Colour",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const swatch = useRef<HTMLButtonElement>(null);
+  const rgba = parseColor(value);
+  const color = rgba?.a ? formatColor(rgba) : "";
   return (
     <div className="flex items-center gap-1.5">
-      <label
-        className="relative size-8 shrink-0 cursor-pointer overflow-hidden rounded-md border border-zinc-200"
-        style={{
-          background: hex || "repeating-conic-gradient(#e4e4e7 0 25%, #fff 0 50%) 0 0 / 8px 8px",
-        }}
-      >
-        <input
-          type="color"
-          value={hex || "#000000"}
-          onChange={(e) => onChange(e.target.value)}
-          className="absolute inset-0 cursor-pointer opacity-0"
-          aria-label="Pick a colour"
+      <button
+        ref={swatch}
+        type="button"
+        aria-label={`${label}: ${color || "none"}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="size-8 shrink-0 rounded-md border border-zinc-300 hover:border-zinc-900"
+        style={{ background: color ? `linear-gradient(${color}, ${color}), ${CHECKS}` : CHECKS }}
+      />
+      {open && (
+        <ColorPicker
+          anchor={swatch}
+          value={color}
+          onChange={onChange}
+          onClose={(refocus) => {
+            setOpen(false);
+            if (refocus) swatch.current?.focus();
+          }}
         />
-      </label>
-      <TextInput value={hex} onCommit={onChange} placeholder="none" className="font-mono" />
-      {hex && (
+      )}
+      <TextInput value={color} onCommit={onChange} placeholder="none" className="font-mono" />
+      {color && (
         <button
           type="button"
           onClick={() => onChange("")}
@@ -238,6 +301,7 @@ export function ColorInput({ value, onChange }: { value: string; onChange: (valu
 
 /** Slider with its number. */
 export function Slider({
+  label,
   value,
   min,
   max,
@@ -245,6 +309,7 @@ export function Slider({
   onChange,
   format = String,
 }: {
+  label?: string;
   value: number;
   min: number;
   max: number;
@@ -256,6 +321,7 @@ export function Slider({
     <div className="flex items-center gap-2">
       <input
         type="range"
+        aria-label={label}
         min={min}
         max={max}
         step={step}

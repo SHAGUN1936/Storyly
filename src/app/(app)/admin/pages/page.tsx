@@ -1,6 +1,7 @@
 import { FileText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { sharePath } from "@/config/site";
 import { deleteAnyPage } from "@/app/(app)/admin/_actions/people";
 import { AdminHeader } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/app/empty-state";
@@ -69,7 +70,7 @@ export default async function AdminPagesPage() {
                       <div className="flex justify-end gap-2">
                         {p.status === "completed" && p.shareSlug && (
                           <Link
-                            href={`/watch/${p.shareSlug}`}
+                            href={sharePath(p.shareSlug)}
                             target="_blank"
                             className="inline-flex h-9 items-center rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
                           >

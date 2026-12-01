@@ -2,16 +2,18 @@
 
 // Category chips + search over the template grid. Filtering happens in the browser,
 // so switching category or typing is instant. The chosen category is kept in the URL.
+// ?template=<id> opens that template's preview.
 
 import { LayoutTemplate, Search } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/form-controls";
 import type { TemplateCardData } from "@/lib/template-card";
 import { Reveal } from "@/components/ui/motion";
 import { cn, stagger } from "@/lib/utils";
 import { EmptyState } from "./empty-state";
 import { TemplateCard } from "./template-card";
+import { TemplatePopup } from "./template-popup";
 
 export function TemplateBrowser({ templates }: { templates: TemplateCardData[] }) {
   const pathname = usePathname();
@@ -28,6 +30,19 @@ export function TemplateBrowser({ templates }: { templates: TemplateCardData[] }
     // Filtering happens here in the browser; only the address bar changes (no server request)
     window.history.replaceState(null, "", `${pathname}${search.size ? `?${search}` : ""}`);
   }
+
+  const [linked, setLinked] = useState<TemplateCardData | null>(null);
+  const linkedId = params.get("template");
+  useEffect(() => {
+    setLinked(templates.find((t) => t.id === linkedId) ?? null);
+  }, [templates, linkedId]);
+  const closeLinked = useCallback(() => {
+    setLinked(null);
+    // Reloading the page must not open it again
+    const search = new URLSearchParams(window.location.search);
+    search.delete("template");
+    window.history.replaceState(null, "", `${pathname}${search.size ? `?${search}` : ""}`);
+  }, [pathname]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -89,6 +104,7 @@ export function TemplateBrowser({ templates }: { templates: TemplateCardData[] }
           ))}
         </div>
       )}
+      {linked && <TemplatePopup key={linked.id} template={linked} start="preview" signedIn onClose={closeLinked} />}
     </div>
   );
 }

@@ -3,13 +3,21 @@
 // Actions on the signed-in user's own pages (My pages).
 
 import { headers } from "next/headers";
-import { refreshPages } from "@/lib/action";
-import { requireUser } from "@/lib/auth";
+import { z } from "zod";
+import { failure, refreshPages, success, type ActionState } from "@/lib/action";
+import { requireAdmin, requireUser } from "@/lib/auth";
 import { toFriendlyError } from "@/lib/http";
 import { db } from "@/lib/db";
 import { isSiteStructure } from "@/lib/site-template";
 import { toId } from "@/lib/utils";
-import { createPage, deletePage, getShareInfo, processPage } from "@/server/pages";
+import {
+  createSitePage,
+  deletePage,
+  getShareInfo,
+  updateSitePage,
+  updateSitePageDesign,
+  updateSitePageSettings,
+} from "@/server/pages";
 
 export async function deleteMyPage(id: string) {
   const user = await requireUser();
@@ -29,38 +37,63 @@ export async function getMyPageShareInfo(id: string) {
   }
 }
 
-/**
- * Creates and publishes a page from an imported ("site") template with the user's values.
- * Only the template's own editable parts are accepted.
- */
-export async function createSitePage(
+type SaveResult = { ok: true; id: string } | { ok: false; message: string };
+
+const settings = z.object({ eventDate: z.string(), wishEmail: z.string().max(254).optional() });
+const details = settings.extend({ values: z.record(z.string(), z.string()) });
+
+/** Creates and publishes a page from an imported ("site") template. Its name can't change afterwards. */
+export async function createMySitePage(
   templateId: string,
-  input: { recipientName: string; values: Record<string, string> },
-): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  input: z.input<typeof details> & { name: string },
+): Promise<SaveResult> {
   const user = await requireUser();
   try {
     const template = toId(templateId) ? await db.template.findUnique({ where: { id: templateId } }) : null;
     if (!template || !isSiteStructure(template.structure) || (!template.published && user.role !== "admin")) {
       return { ok: false, message: "This template is not available." };
     }
-    const structure = template.structure;
-    const slots: Record<string, string> = {};
-    for (const slot of structure.slots) {
-      const value = input.values[slot.id];
-      if (typeof value !== "string" || value === slot.default) continue;
-      if (slot.type === "image" && !/^https:\/\/\S+$/i.test(value)) continue;
-      slots[slot.id] = value.slice(0, 2000);
-    }
-    const page = await createPage(user.id, {
-      templateId: template.id,
-      sourceType: "Template",
-      recipientName: input.recipientName.trim().slice(0, 80) || undefined,
-      customizations: { slots, structureSnapshot: structure },
-    });
-    await processPage(page.id, user.id);
+    const data = details.extend({ name: z.string() }).parse(input);
+    const page = await createSitePage(user.id, { id: template.id, structure: template.structure }, data);
     refreshPages();
     return { ok: true, id: page.id };
   } catch (err) {
     return { ok: false, message: toFriendlyError(err).message };
+  }
+}
+
+/** Saves changes to one of the user's published pages. Refused once the page's date has passed. */
+export async function updateMySitePage(id: string, input: z.input<typeof details>): Promise<SaveResult> {
+  const user = await requireUser();
+  try {
+    await updateSitePage(id, user.id, details.parse(input));
+    refreshPages();
+    return { ok: true, id };
+  } catch (err) {
+    return { ok: false, message: toFriendlyError(err).message };
+  }
+}
+
+/** Saves the date and wish email of one of the user's pages, without touching its design. */
+export async function updateMyPageSettings(id: string, input: z.input<typeof settings>): Promise<ActionState> {
+  const user = await requireUser();
+  try {
+    await updateSitePageSettings(id, user.id, settings.parse(input));
+    refreshPages();
+    return success("Details saved");
+  } catch (err) {
+    return failure(toFriendlyError(err).message);
+  }
+}
+
+/** Saves the design an admin made for their own page in the full editor. */
+export async function saveMyPageDesign(id: string, document: string): Promise<ActionState> {
+  const user = await requireAdmin();
+  try {
+    await updateSitePageDesign(id, user.id, document);
+    refreshPages();
+    return success("Saved. The changes are live on the same link.");
+  } catch (err) {
+    return failure(toFriendlyError(err).message);
   }
 }

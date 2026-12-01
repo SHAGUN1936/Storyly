@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { changeRole, deleteUser } from "@/app/(app)/admin/_actions/people";
 import { AdminHeader } from "@/components/admin/admin-ui";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { Select } from "@/components/ui/form-controls";
+import { FormDropdown } from "@/components/ui/dropdown";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -56,11 +56,17 @@ export default async function AdminUsersPage() {
                       <span className="text-zinc-600 capitalize">{u.role}</span>
                     ) : (
                       <ActionForm action={changeRole.bind(null, u.id)} className="flex items-center gap-2">
-                        <Select name="role" defaultValue={u.role} className="h-9 w-28" aria-label={`Role of ${u.name}`}>
-                          <option value="user">User</option>
-                          <option value="builder">Builder</option>
-                          <option value="admin">Admin</option>
-                        </Select>
+                        <FormDropdown
+                          name="role"
+                          label={`Role of ${u.name}`}
+                          defaultValue={u.role}
+                          options={[
+                            { value: "user", label: "User" },
+                            { value: "builder", label: "Builder" },
+                            { value: "admin", label: "Admin" },
+                          ]}
+                          className="h-9 w-28"
+                        />
                         <SubmitButton variant="secondary">Save</SubmitButton>
                       </ActionForm>
                     )}

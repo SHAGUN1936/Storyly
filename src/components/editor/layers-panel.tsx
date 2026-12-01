@@ -21,6 +21,7 @@ import {
   Timer,
   Type,
 } from "lucide-react";
+import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { elementName, isTag, isTextElement, visibleChildren } from "@/lib/editor/dom";
 import { SLOT_ATTR } from "@/lib/site-template";
@@ -44,7 +45,8 @@ function iconFor(el: Element): LucideIcon {
 }
 
 export function LayersPanel() {
-  const { doc, selected, version, viewRoot } = useEditor();
+  const { doc, selected, version, viewRoot, choose } = useEditor();
+  const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<Element>>(() => new Set());
   const dragged = useRef<HTMLElement | null>(null);
   const [drop, setDrop] = useState<{ el: Element; position: DropPosition } | null>(null);
@@ -73,8 +75,66 @@ export function LayersPanel() {
       return next;
     });
 
+  const wanted = query.trim().toLowerCase();
+  const found: HTMLElement[] = [];
+  if (wanted) {
+    const look = (parent: Element) => {
+      for (const el of visibleChildren(parent) as HTMLElement[]) {
+        if (found.length >= 80) return;
+        if (elementName(el).toLowerCase().includes(wanted)) found.push(el);
+        look(el);
+      }
+    };
+    look(viewRoot ?? doc.body);
+  }
+
+  const search = (
+    <label className="mx-2 mt-2 flex h-9 items-center gap-2 rounded-lg bg-zinc-100 px-2.5">
+      <Search size={14} className="shrink-0 text-zinc-500" aria-hidden />
+      <input
+        type="search"
+        aria-label="Search layers"
+        value={query}
+        spellCheck={false}
+        placeholder="Search layers"
+        onChange={(e) => setQuery(e.target.value)}
+        className="w-full min-w-0 bg-transparent text-xs text-zinc-900 outline-hidden placeholder:text-zinc-400"
+      />
+    </label>
+  );
+
+  if (wanted) {
+    return (
+      <div className="pb-2">
+        {search}
+        <div className="mt-2">
+          {found.map((el, i) => {
+            const Icon = iconFor(el);
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => choose(el, { scroll: true })}
+                className={cn(
+                  "mx-2 flex h-8 w-[calc(100%-1rem)] items-center gap-2 rounded-md px-2 text-left text-xs text-zinc-700 hover:bg-zinc-100",
+                  selected === el && "bg-zinc-900 text-white hover:bg-zinc-800",
+                )}
+              >
+                <Icon size={13} className="shrink-0 opacity-70" aria-hidden />
+                <span className="truncate">{elementName(el)}</span>
+              </button>
+            );
+          })}
+          {!found.length && <p className="px-4 py-3 text-xs text-zinc-500">Nothing found</p>}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="py-2" onDragEnd={() => setDrop(null)}>
+    <div className="pb-2" onDragEnd={() => setDrop(null)}>
+      {search}
+      <div className="h-2" />
       <Layer
         el={viewRoot ?? doc.body}
         depth={0}
@@ -105,7 +165,7 @@ function Layer({
   drop: { el: Element; position: DropPosition } | null;
   setDrop: (drop: { el: Element; position: DropPosition } | null) => void;
 }) {
-  const { selected, select, move, toggleHidden, doc } = useEditor();
+  const { selected, choose, move, toggleHidden, doc } = useEditor();
   const children = visibleChildren(el) as HTMLElement[];
   const isOpen = open.has(el);
   const isBody = el === doc?.body;
@@ -148,7 +208,7 @@ function Layer({
           dragged.current = null;
           setDrop(null);
         }}
-        onClick={() => select(isBody ? null : el, { scroll: true })}
+        onClick={() => choose(isBody ? null : el, { scroll: true })}
         onMouseEnter={() => !isBody && el.setAttribute("data-sl-hover", "")}
         onMouseLeave={() => el.removeAttribute("data-sl-hover")}
         className={cn(

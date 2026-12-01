@@ -4,7 +4,7 @@
 
 import "server-only";
 import { parse, type HTMLElement, NodeType } from "node-html-parser";
-import { humanizeSlotId, LABEL_ATTR, SLOT_ATTR, type Slot } from "@/lib/site-template";
+import { SLOT_ATTR, slotOf, type Slot } from "@/lib/site-template";
 
 const TEXT_TAGS = new Set([
   "H1",
@@ -80,13 +80,8 @@ export function detectSlots(document: string): { document: string; slots: Slot[]
     }
     el.setAttribute(SLOT_ATTR, id);
     used.add(id);
-    const isImage = el.tagName === "IMG";
-    slots.push({
-      id,
-      label: el.getAttribute(LABEL_ATTR)?.trim().slice(0, 60) || humanizeSlotId(id) || (isImage ? "Image" : "Text"),
-      type: isImage ? "image" : "text",
-      default: isImage ? (el.getAttribute("src") ?? "") : el.text.trim(),
-    });
+    const slot = slotOf(el);
+    if (slot) slots.push(slot);
   }
 
   // A page that already marks its editable parts (starter designs, AI conversions) knows best

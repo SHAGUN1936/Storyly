@@ -15,6 +15,15 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
     ],
   },
+  // The designs' pictures stay on the phone for a week
+  async headers() {
+    const headers = [
+      { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+      // Pages run in a sandbox with no origin of their own, and use some of these public pictures in 3D and as masks
+      { key: "Access-Control-Allow-Origin", value: "*" },
+    ];
+    return ["/cute/:file*", "/diary/:file*"].map((source) => ({ source, headers }));
+  },
   // Old addresses that people may have bookmarked
   async redirects() {
     return [

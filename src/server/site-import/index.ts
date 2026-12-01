@@ -87,7 +87,7 @@ async function finishImport(document: string, warnings: string[], usedAi: boolea
       const ai = await describeTemplate(title, slots);
       const byId = new Map(ai.slots.map((s) => [s.id, s]));
       slots = slots
-        .filter((s) => byId.get(s.id)?.keep !== false)
+        .filter((s) => s.input || byId.get(s.id)?.keep !== false)
         .map((s) => ({ ...s, label: byId.get(s.id)?.label.trim().slice(0, 60) || s.label }));
       name = ai.name.trim().slice(0, 60) || name;
       category = ai.category;

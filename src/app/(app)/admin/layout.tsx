@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, LayoutGrid } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
@@ -27,20 +27,33 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               </span>
             </Link>
           </div>
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="flex items-center gap-2">
+            {/* Admins can use the studio like any user, to try templates and make their own pages */}
             <Link
-              href="/"
-              target="_blank"
+              href="/studio"
               className={buttonClasses({
                 variant: "ghost",
                 size: "sm",
                 className: "text-zinc-300 hover:bg-white/10 hover:text-white",
               })}
             >
-              View website <ExternalLink size={14} aria-hidden />
+              <LayoutGrid size={14} aria-hidden /> Open Studio
             </Link>
-            <span className="text-sm text-zinc-400">{admin.email}</span>
-            <SignOutButton className={buttonClasses({ variant: "inverted", size: "sm" })} />
+            <div className="hidden items-center gap-2 lg:flex">
+              <Link
+                href="/"
+                target="_blank"
+                className={buttonClasses({
+                  variant: "ghost",
+                  size: "sm",
+                  className: "text-zinc-300 hover:bg-white/10 hover:text-white",
+                })}
+              >
+                View website <ExternalLink size={14} aria-hidden />
+              </Link>
+              <span className="text-sm text-zinc-400">{admin.email}</span>
+              <SignOutButton className={buttonClasses({ variant: "inverted", size: "sm" })} />
+            </div>
           </div>
         </div>
       </header>

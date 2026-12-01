@@ -2,25 +2,37 @@
 
 // Full-screen template editor.
 //
-//   ┌ top bar: back · name · devices · zoom · undo/redo · preview · publish · save ┐
-//   │ rail │ Pages / Layers / Insert / Settings │   canvas (one page)   │ Inspector │
+//   top bar     back, name, page, device, search (Ctrl+K), undo/redo, preview, publish, save
+//   left        panel buttons and the open panel (resizable)
+//   middle      the canvas, and the animation timeline below it
+//   right       the inspector: Content, Design, Motion (resizable)
+//   bottom      where the selection is, outlines, timeline, focus mode, zoom
 //
 // The page lives in the canvas iframe and is edited in place; every change is recorded as an HTML
 // snapshot for undo/redo. Saving sends the whole page to the server, which re-reads its editable parts.
 
 import {
+  CalendarHeart,
   ArrowLeft,
   Eye,
   Files,
+  Film,
+  History,
   Keyboard,
   Layers,
   Monitor,
-  PanelRightClose,
-  PanelRightOpen,
+  Music,
+  Maximize2,
+  Palette,
   Plus,
   Redo2,
+  RotateCcw,
+  Save,
+  Search,
   Settings2,
   Smartphone,
+  Sparkles,
+  SquareDashed,
   Tablet,
   Undo2,
   X,
@@ -28,9 +40,9 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { saveMyPageDesign } from "@/app/(app)/(user)/_actions/pages";
 import { saveTemplateDesign, setPublished } from "@/app/(app)/admin/_actions/templates";
 import { LogoMark } from "@/components/brand/logo";
-import { SiteFrame } from "@/components/site-frame";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BLOCKS } from "@/lib/editor/blocks";
@@ -38,6 +50,7 @@ import {
   clearEditorAttrs,
   cloneForInsert,
   elementAt,
+  elementName,
   isElement,
   isPickable,
   pathOf,
@@ -46,42 +59,80 @@ import {
   serialize,
   setStyle as writeStyle,
 } from "@/lib/editor/dom";
-import { applyView, isPart, listPages, POPUP_ATTR } from "@/lib/editor/pages";
+import { moveValue, readMove } from "./transform-box";
+import { applyView, isPart, listPages, listPopups, scrollTargets } from "@/lib/editor/pages";
+import { findUnsaved, forgetUnsaved, keepUnsaved, type Recovered } from "@/lib/editor/recovery";
 import { ensureCountdownScript, ensureRuntimeStyle, ensureSiteScript } from "@/lib/editor/runtime";
+import { FEATURE_ATTR } from "@/lib/site-template";
 import { cn } from "@/lib/utils";
+import { CommandPalette, type Command } from "./command-palette";
 import { IconButton } from "./controls";
+import { Dropdown } from "@/components/ui/dropdown";
 import { EditorCanvas } from "./editor-canvas";
 import { DEVICES, EditorContext, type Device, type DropPosition, type EditorApi, type View } from "./editor-context";
-import { InsertPanel } from "./insert-panel";
+import { FeaturesPanel } from "./features-panel";
+import { FullPreview } from "./full-preview";
+import { HistoryPanel, stepLabel, type HistoryStep } from "./history-panel";
+import { BLOCK_ICONS, InsertPanel } from "./insert-panel";
 import { Inspector } from "./inspector";
 import { LayersPanel } from "./layers-panel";
+import { MusicPanel } from "./music-panel";
+import { PageDetailsPanel, type PageDetails } from "./page-details-panel";
 import { PagesPanel } from "./pages-panel";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { SettingsPanel, type TemplateDetails } from "./settings-panel";
+import { SidePanel } from "./side-panel";
+import { StatusBar } from "./status-bar";
+import { ThemePanel } from "./theme-panel";
+import { Timeline } from "./timeline";
 
 export type EditorTemplate = TemplateDetails & { published: boolean; document: string };
 
 const PANELS = [
+  { id: "details", label: "Details", icon: CalendarHeart },
   { id: "pages", label: "Pages", icon: Files },
   { id: "layers", label: "Layers", icon: Layers },
   { id: "insert", label: "Insert", icon: Plus },
+  { id: "features", label: "Features", icon: Sparkles },
+  { id: "music", label: "Music", icon: Music },
+  { id: "theme", label: "Theme", icon: Palette },
+  { id: "history", label: "History", icon: History },
   { id: "settings", label: "Settings", icon: Settings2 },
 ] as const;
 type PanelId = (typeof PANELS)[number]["id"];
 
 const DEVICE_ICONS = { desktop: Monitor, tablet: Tablet, mobile: Smartphone };
-const ZOOMS = [0.5, 0.75, 1, 1.25];
 const HISTORY_LIMIT = 100;
 
-export function TemplateEditor({ template }: { template: EditorTemplate }) {
+type Props = {
+  template: EditorTemplate;
+  /** Set when this edits one published page instead of a template. `template` then describes that page. */
+  page?: PageDetails;
+};
+
+export function TemplateEditor({ template, page }: Props) {
   const router = useRouter();
+  const pageId = page?.id;
+  // Saving refreshes this route with the saved design. The canvas must keep the one it opened with:
+  // loading it again would drop newer edits and the undo history.
+  const [openedDocument] = useState(template.document);
+  const home = pageId ? "/my-videos" : "/admin/templates";
+  // Name, category and publishing belong to templates; a page is always live
+  const panels = PANELS.filter((p) => p.id !== (page ? "settings" : "details"));
   const [doc, setDoc] = useState<Document | null>(null);
   const [selected, setSelected] = useState<HTMLElement | null>(null);
   const [version, setVersion] = useState(0);
   const [device, setDevice] = useState<Device>("desktop");
   const [zoom, setZoom] = useState<number | "fit">("fit");
-  const [panel, setPanel] = useState<PanelId | null>("layers");
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [panel, setPanel] = useState<PanelId | null>(page ? "details" : "layers");
+  const [focus, setFocus] = useState(false);
+  const [timeline, setTimeline] = useState(false);
+  const [outlines, setOutlines] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [recovered, setRecovered] = useState<Recovered | null>(null);
+  const [picking, setPicking] = useState(false);
+  const onPicked = useRef<((el: HTMLElement) => void) | null>(null);
+  const scale = useRef(1);
   const [preview, setPreview] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [published, setPublishedState] = useState(template.published);
@@ -91,7 +142,7 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
   const [saving, startSaving] = useTransition();
   const [publishing, startPublishing] = useTransition();
 
-  const history = useRef({ stack: [] as string[], index: -1, key: "", at: 0 });
+  const history = useRef({ stack: [] as HistoryStep[], index: -1, key: "", at: 0 });
   const savedHtml = useRef("");
   const clipboard = useRef<string | null>(null);
   const styleClipboard = useRef<string | null>(null);
@@ -117,10 +168,13 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
       const html = serialize(doc);
       const h = history.current;
       const now = Date.now();
-      if (html !== h.stack[h.index]) {
-        if (key && key === h.key && now - h.at < 1000) h.stack[h.index] = html;
+      if (html !== h.stack[h.index]?.html) {
+        const step = { html, label: stepLabel(key), at: now };
+        // Adds to the last step only when nothing was undone since, and never to the opened page
+        const last = h.index > 0 && h.index === h.stack.length - 1;
+        if (last && key && key === h.key && now - h.at < 1000) h.stack[h.index] = step;
         else {
-          h.stack = [...h.stack.slice(0, h.index + 1), html].slice(-HISTORY_LIMIT);
+          h.stack = [...h.stack.slice(0, h.index + 1), step].slice(-HISTORY_LIMIT);
           h.index = h.stack.length - 1;
         }
       }
@@ -132,19 +186,62 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
     [doc],
   );
 
-  const travel = (step: -1 | 1) => {
+  const goTo = (index: number) => {
     const h = history.current;
-    const index = h.index + step;
     if (!doc || index < 0 || index >= h.stack.length) return;
     h.index = index;
     h.key = "";
     const path = selected ? pathOf(selected) : null;
-    restore(doc, h.stack[index]);
+    restore(doc, h.stack[index].html);
     const el = path && elementAt(doc, path);
     select(el && isPickable(el) ? el : null);
-    setDirty(h.stack[index] !== savedHtml.current);
+    setDirty(h.stack[index].html !== savedHtml.current);
     bump();
   };
+  const travel = (step: -1 | 1) => goTo(history.current.index + step);
+
+  // ---------- Choosing an element on the page ----------
+
+  const stopPicking = () => {
+    onPicked.current = null;
+    setPicking(false);
+  };
+
+  // Set again after each edit: undo replaces the whole page
+  useEffect(() => {
+    doc?.documentElement.toggleAttribute("data-sl-outlines", outlines);
+    doc?.documentElement.toggleAttribute("data-sl-picking", picking);
+  }, [doc, version, outlines, picking]);
+
+  // ---------- Unsaved work, kept in this browser ----------
+
+  const workId = pageId ? `page-${pageId}` : `template-${template.id}`;
+  const kept = useRef(false);
+  useEffect(() => {
+    if (!doc || (!dirty && !kept.current)) return;
+    const timer = setTimeout(() => {
+      kept.current = dirty;
+      if (dirty) keepUnsaved(workId, serialize(doc));
+      else forgetUnsaved(workId);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [doc, dirty, version, workId]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function recover() {
+    if (!doc || !recovered) return;
+    select(null);
+    restore(doc, recovered.html);
+    ensureRuntimeStyle(doc);
+    setRecovered(null);
+    commit("recover");
+  }
 
   useEffect(() => {
     if (doc) setViewRoot(applyView(doc, view));
@@ -166,8 +263,11 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
     prepareEditorDoc(d);
     ensureRuntimeStyle(d);
     const html = serialize(d);
-    history.current = { stack: [html], index: 0, key: "", at: 0 };
+    history.current = { stack: [{ html, label: "Opened", at: Date.now() }], index: 0, key: "", at: 0 };
     savedHtml.current = html;
+    const unsaved = findUnsaved(workId);
+    if (unsaved && unsaved.html !== html) setRecovered(unsaved);
+    else if (unsaved) forgetUnsaved(workId);
     setDoc(d);
   }
 
@@ -202,6 +302,22 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
     doc,
     selected,
     select,
+    choose: (el, opts) => {
+      const onPick = onPicked.current;
+      if (!onPick) return select(el, opts);
+      if (!el || el === doc?.body) return;
+      stopPicking();
+      onPick(el);
+    },
+    picking,
+    openMusic: () => {
+      setFocus(false);
+      setPanel("music");
+    },
+    pickTarget: (onPick) => {
+      onPicked.current = onPick;
+      setPicking(true);
+    },
     view,
     setView,
     viewRoot,
@@ -297,10 +413,12 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
       if (!doc) return resolve(false);
       const html = serialize(doc);
       startSaving(async () => {
-        const result = await saveTemplateDesign(template.id, html);
+        const result = await (pageId ? saveMyPageDesign(pageId, html) : saveTemplateDesign(template.id, html));
         if (result?.ok) {
           savedHtml.current = html;
-          setDirty(serialize(doc) !== html);
+          const changed = serialize(doc) !== html;
+          setDirty(changed);
+          if (!changed) forgetUnsaved(workId);
           toast.success(result.message);
         } else toast.error(result?.message ?? "Could not save");
         resolve(!!result?.ok);
@@ -315,7 +433,13 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
       toast.success(published ? "Template hidden from users" : "Template published");
     });
 
-  const openPreview = () => doc && setPreview(serialize(doc));
+  const openPreview = () => {
+    if (!doc) return;
+    stopPicking();
+    setPreview(serialize(doc));
+  };
+  const zoomTo = (next: number) => setZoom(Math.round(Math.min(2, Math.max(0.2, next)) * 100) / 100);
+  const zoomStep = (step: -1 | 1) => zoomTo(scale.current * (step > 0 ? 1.2 : 1 / 1.2));
 
   // ---------- Keyboard ----------
 
@@ -327,17 +451,28 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
       if (!saving) void save();
       return;
     }
-    const target = e.target as HTMLElement | null;
-    if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
-    if (preview) {
-      if (key === "escape") setPreview(null);
+    if (mod && key === "k") {
+      e.preventDefault();
+      if (!leaving) setSearching(true);
       return;
     }
-
+    // A dialog on top has its own keys
+    if (leaving || shortcutsOpen) return;
     const run = (fn: () => void) => {
       e.preventDefault();
       fn();
     };
+    // These never clash with typing, so they also work from a text box
+    if (mod && e.key === "\\") return run(() => setFocus((v) => !v));
+    if (mod && key === "0") return run(() => setZoom("fit"));
+    if (mod && (key === "+" || key === "=")) return run(() => zoomStep(1));
+    if (mod && key === "-") return run(() => zoomStep(-1));
+    const target = e.target as HTMLElement | null;
+    if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
+    if (preview) return;
+
+    if (key === "escape" && onPicked.current) return run(stopPicking);
+    if (key === "t" && !mod && !e.altKey) return run(() => setTimeline((v) => !v));
     if (key === "?") return run(() => setShortcutsOpen(true));
     if (mod && key === "z") return run(() => travel(e.shiftKey ? 1 : -1));
     if (mod && key === "y") return run(() => travel(1));
@@ -355,6 +490,19 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
     if (mod && key === "v" && clipboard.current) return run(() => api.paste());
     if (e.altKey && key === "arrowup") return run(() => api.shift(selected, -1));
     if (e.altKey && key === "arrowdown") return run(() => api.shift(selected, 1));
+    const nudge = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
+    if (nudge && !mod && !e.altKey && !isPart(selected))
+      return run(() => {
+        const by = e.shiftKey ? 10 : 1;
+        const from = readMove(selected);
+        writeStyle(
+          selected,
+          "translate",
+          moveValue(from.x + nudge[0] * by, from.y + nudge[1] * by),
+          device === "mobile",
+        );
+        commit("nudge");
+      });
   };
 
   const onKeyRef = useRef(onKey);
@@ -367,60 +515,139 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
 
   const canUndo = history.current.index > 0;
   const canRedo = history.current.index < history.current.stack.length - 1;
-  const DeviceIcon = DEVICE_ICONS[device];
+  const pages = doc ? listPages(doc) : [];
+  const popups = doc ? listPopups(doc) : [];
+
+  /** Everything the Ctrl+K search can find. */
+  function commands(): Command[] {
+    if (!doc) return [];
+    const list: Command[] = [
+      { id: "save", group: "Do", label: "Save", icon: Save, keys: "Ctrl S", run: () => !saving && void save() },
+      { id: "preview", group: "Do", label: "Preview", icon: Eye, run: openPreview },
+      { id: "undo", group: "Do", label: "Undo", icon: Undo2, keys: "Ctrl Z", run: () => travel(-1) },
+      { id: "redo", group: "Do", label: "Redo", icon: Redo2, keys: "Ctrl Shift Z", run: () => travel(1) },
+      { id: "timeline", group: "Do", label: "Animation timeline", icon: Film, keys: "T", run: () => setTimeline(true) },
+      {
+        id: "outlines",
+        group: "Do",
+        label: outlines ? "Hide outlines" : "Show outlines",
+        icon: SquareDashed,
+        run: () => setOutlines((v) => !v),
+      },
+      {
+        id: "focus",
+        group: "Do",
+        label: focus ? "Show the panels" : "Hide the panels",
+        icon: Maximize2,
+        keys: "Ctrl \\",
+        run: () => setFocus((v) => !v),
+      },
+      {
+        id: "keys",
+        group: "Do",
+        label: "Keyboard shortcuts",
+        icon: Keyboard,
+        keys: "?",
+        run: () => setShortcutsOpen(true),
+      },
+      ...(Object.keys(DEVICES) as Device[]).map((d) => ({
+        id: `device-${d}`,
+        group: "Do",
+        label: `${DEVICES[d].label} size`,
+        icon: DEVICE_ICONS[d],
+        run: () => setDevice(d),
+      })),
+      ...panels.map((p) => ({
+        id: `panel-${p.id}`,
+        group: "Open",
+        label: p.label,
+        icon: p.icon,
+        run: () => {
+          setFocus(false);
+          setPanel(p.id);
+        },
+      })),
+      ...(pages.length > 1 ? pages : []).map((p) => ({
+        id: `page-${p.id}`,
+        group: "Go to",
+        label: p.name,
+        icon: Files,
+        run: () => setView({ page: p.id }),
+      })),
+      ...popups.map((p) => ({
+        id: `popup-${p.id}`,
+        group: "Go to",
+        label: `Popup: ${p.name}`,
+        icon: Files,
+        run: () => setView({ popup: p.id }),
+      })),
+    ];
+    const shown = viewRoot ?? doc.body;
+    const places = new Set<HTMLElement>([
+      ...Array.from(shown.querySelectorAll<HTMLElement>(`[${FEATURE_ATTR}]`)),
+      ...scrollTargets(shown),
+    ]);
+    [...places]
+      .filter((el) => !el.closest("[data-storyly-hidden]"))
+      .forEach((el, i) =>
+        list.push({
+          id: `place-${i}`,
+          group: "Go to",
+          label: el.getAttribute(FEATURE_ATTR) ?? elementName(el),
+          icon: Layers,
+          run: () => select(el, { scroll: true }),
+        }),
+      );
+    for (const block of BLOCKS)
+      list.push({
+        id: `block-${block.id}`,
+        group: "Add",
+        label: block.label,
+        icon: BLOCK_ICONS[block.id] ?? Plus,
+        run: () =>
+          block.id === "music" ? api.openMusic() : insertHtml(block.html, undefined, { countdown: block.countdown }),
+      });
+    return list;
+  }
 
   return (
     <EditorContext.Provider value={api}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-zinc-100 text-zinc-900">
+      <div data-editor-theme="dark" className="fixed inset-0 flex flex-col overflow-clip bg-zinc-950 text-zinc-900">
         {/* Top bar */}
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-3">
-          <IconButton
-            label="Back to templates"
-            onClick={() => (dirty ? setLeaving(true) : router.push("/admin/templates"))}
-          >
-            <ArrowLeft size={16} />
-          </IconButton>
-          <LogoMark className="size-7" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{template.name}</p>
-            <p className="text-[11px] text-zinc-500">
-              {saving ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
-              {" · "}
-              {published ? "Published" : "Draft"}
-            </p>
+        <header className="flex h-14 shrink-0 items-center gap-3 px-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <IconButton
+              label={pageId ? "Back to My pages" : "Back to templates"}
+              onClick={() => (dirty ? setLeaving(true) : router.push(home))}
+            >
+              <ArrowLeft size={16} />
+            </IconButton>
+            <LogoMark inverted className="size-7" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{template.name}</p>
+              <p className="truncate text-[11px] text-zinc-500">
+                {saving ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
+                {" · "}
+                {pageId ? "Live page" : published ? "Published" : "Draft"}
+              </p>
+            </div>
+            {/* Page switcher (when the template has pages) */}
+            {pages.length > 1 && (
+              <Dropdown
+                size="sm"
+                label="Page shown in the canvas"
+                value={view.popup ? `popup:${view.popup}` : (view.page ?? pages[0].id)}
+                onChange={(value) => setView(value.startsWith("popup:") ? { popup: value.slice(6) } : { page: value })}
+                options={[
+                  ...pages.map((p) => ({ value: p.id, label: p.name, hint: "Page" })),
+                  ...popups.map((p) => ({ value: `popup:${p.id}`, label: p.name, hint: "Popup" })),
+                ]}
+                className="ml-2 hidden w-40 xl:flex"
+              />
+            )}
           </div>
 
-          {/* Page switcher (when the template has pages) */}
-          {doc && listPages(doc).length > 1 && (
-            <select
-              value={view.popup ? `popup:${view.popup}` : (view.page ?? listPages(doc)[0].id)}
-              onChange={(e) => {
-                const value = e.target.value;
-                setView(value.startsWith("popup:") ? { popup: value.slice(6) } : { page: value });
-              }}
-              aria-label="Page shown in the canvas"
-              className="ml-2 hidden h-8 max-w-44 cursor-pointer rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 focus:outline-hidden lg:block"
-            >
-              <optgroup label="Pages">
-                {listPages(doc).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </optgroup>
-              {doc.querySelector(`[${POPUP_ATTR}]`) && (
-                <optgroup label="Popups">
-                  {Array.from(doc.querySelectorAll<HTMLElement>(`[${POPUP_ATTR}]`)).map((el) => (
-                    <option key={el.getAttribute(POPUP_ATTR)!} value={`popup:${el.getAttribute(POPUP_ATTR)}`}>
-                      {el.getAttribute("data-storyly-name") || el.getAttribute(POPUP_ATTR)}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          )}
-
-          <div className="mx-auto flex items-center gap-1 rounded-lg bg-zinc-100 p-1">
+          <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1">
             {(Object.keys(DEVICES) as Device[]).map((d) => {
               const Icon = DEVICE_ICONS[d];
               return (
@@ -432,31 +659,29 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
                   aria-pressed={device === d}
                   onClick={() => setDevice(d)}
                   className={cn(
-                    "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-900",
-                    device === d && "bg-white text-zinc-900 shadow-xs",
+                    "flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900",
+                    device === d && "bg-zinc-200 text-zinc-900",
                   )}
                 >
                   <Icon size={14} aria-hidden />
-                  <span className="hidden xl:inline">{DEVICES[d].label}</span>
+                  <span className="hidden 2xl:inline">{DEVICES[d].label}</span>
                 </button>
               );
             })}
-            <select
-              value={String(zoom)}
-              onChange={(e) => setZoom(e.target.value === "fit" ? "fit" : Number(e.target.value))}
-              aria-label="Zoom"
-              className="h-7 cursor-pointer rounded-md bg-transparent px-1.5 text-xs font-medium text-zinc-600 hover:bg-white focus:outline-hidden"
-            >
-              <option value="fit">Fit</option>
-              {ZOOMS.map((z) => (
-                <option key={z} value={z}>
-                  {z * 100}%
-                </option>
-              ))}
-            </select>
           </div>
+          <button
+            type="button"
+            onClick={() => setSearching(true)}
+            disabled={!doc}
+            aria-label="Search everything (Ctrl+K)"
+            className="flex h-9 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-500 hover:border-zinc-400 hover:text-zinc-900 disabled:opacity-50 xl:w-52"
+          >
+            <Search size={14} aria-hidden />
+            <span className="hidden flex-1 text-left xl:inline">Search everything</span>
+            <kbd className="hidden font-sans text-[11px] xl:inline">Ctrl K</kbd>
+          </button>
 
-          <div className="flex items-center gap-1">
+          <div className="flex flex-1 items-center justify-end gap-1">
             <IconButton label="Undo (Ctrl+Z)" onClick={() => travel(-1)} disabled={!canUndo}>
               <Undo2 size={16} />
             </IconButton>
@@ -469,29 +694,25 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
             <IconButton label="Preview" onClick={openPreview} disabled={!doc}>
               <Eye size={16} />
             </IconButton>
-            <IconButton
-              label={inspectorOpen ? "Hide right panel" : "Show right panel"}
-              onClick={() => setInspectorOpen((v) => !v)}
-            >
-              {inspectorOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-            </IconButton>
             <span className="mx-1 h-6 w-px bg-zinc-200" />
+            {!pageId && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={togglePublished}
+                loading={publishing}
+                loadingLabel="Updating…"
+              >
+                {published ? "Unpublish" : "Publish"}
+              </Button>
+            )}
+            {/* Saves and goes back (Ctrl+S saves and stays here) */}
             <Button
-              variant="secondary"
               size="sm"
-              onClick={togglePublished}
-              loading={publishing}
-              loadingLabel="Updating…"
-            >
-              {published ? "Unpublish" : "Publish"}
-            </Button>
-            {/* Saves and goes back to the templates list (Ctrl+S saves and stays here) */}
-            <Button
-              size="sm"
-              title="Save and go back to all templates (Ctrl+S saves and stays)"
+              title="Save and go back (Ctrl+S saves and stays)"
               onClick={async () => {
                 if (dirty && !(await save())) return;
-                router.push("/admin/templates");
+                router.push(home);
                 router.refresh();
               }}
               loading={saving}
@@ -503,32 +724,67 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
           </div>
         </header>
 
-        <div className="flex min-h-0 flex-1">
-          {/* Panel rail */}
-          <nav
-            aria-label="Editor panels"
-            className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-zinc-200 bg-white py-3"
-          >
-            {PANELS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={panel === id}
-                onClick={() => setPanel(panel === id ? null : id)}
-                className={cn(
-                  "flex w-13 flex-col items-center gap-1 rounded-lg py-2 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900",
-                  panel === id && "bg-zinc-900 text-white hover:bg-zinc-900 hover:text-white",
-                )}
-              >
-                <Icon size={18} aria-hidden />
-                {label}
-              </button>
-            ))}
-          </nav>
+        {recovered && (
+          <div role="status" className="mx-2 mb-2 flex items-center gap-3 rounded-xl bg-zinc-200 px-4 py-2 text-xs">
+            <RotateCcw size={15} className="shrink-0" aria-hidden />
+            <p className="min-w-0 flex-1">
+              Work from{" "}
+              {new Date(recovered.at).toLocaleString("en-IN", {
+                day: "numeric",
+                month: "short",
+                hour: "numeric",
+                minute: "2-digit",
+              })}{" "}
+              was not saved. Bringing it back replaces what is on the canvas; you can undo that.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setRecovered(null);
+                // New edits are kept separately
+                if (!dirty) forgetUnsaved(workId);
+              }}
+              className="h-8 shrink-0 rounded-lg px-3 font-medium text-zinc-600 hover:text-zinc-900"
+            >
+              Throw away
+            </button>
+            <button
+              type="button"
+              onClick={recover}
+              className="h-8 shrink-0 rounded-lg bg-zinc-900 px-3 font-medium text-white hover:bg-zinc-800"
+            >
+              Bring it back
+            </button>
+          </div>
+        )}
 
-          {panel && (
-            <aside className="w-72 shrink-0 overflow-y-auto border-r border-zinc-200 bg-white">
-              <div className="sticky top-0 z-10 flex h-11 items-center justify-between border-b border-zinc-100 bg-white px-4">
+        <div className="flex min-h-0 flex-1 gap-2 px-2">
+          {!focus && (
+            <nav
+              aria-label="Editor panels"
+              className="flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto rounded-2xl border border-zinc-200 bg-white py-2"
+            >
+              {panels.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={panel === id}
+                  onClick={() => setPanel(panel === id ? null : id)}
+                  className={cn(
+                    "flex w-13 shrink-0 flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900",
+                    panel === id && "bg-zinc-900 text-white hover:bg-zinc-900 hover:text-white",
+                  )}
+                >
+                  <Icon size={18} aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </nav>
+          )}
+
+          {panel && !focus && (
+            <SidePanel id="left" side="left" label={PANELS.find((p) => p.id === panel)!.label} initial={288}>
+              <div className="sticky top-0 z-10 flex h-11 items-center justify-between border-b border-zinc-100 bg-white pr-2 pl-4">
                 <h2 className="text-sm font-semibold">{PANELS.find((p) => p.id === panel)!.label}</h2>
                 <IconButton label="Close panel" onClick={() => setPanel(null)} className="size-7">
                   <X size={14} />
@@ -537,53 +793,73 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
               {panel === "pages" && <PagesPanel />}
               {panel === "layers" && <LayersPanel />}
               {panel === "insert" && <InsertPanel />}
+              {panel === "features" && <FeaturesPanel />}
+              {panel === "music" && <MusicPanel />}
+              {panel === "theme" && <ThemePanel />}
+              {panel === "history" && (
+                <HistoryPanel steps={history.current.stack} current={history.current.index} onGo={goTo} />
+              )}
+              {panel === "details" && page && <PageDetailsPanel page={page} />}
               {panel === "settings" && <SettingsPanel template={template} />}
-            </aside>
+            </SidePanel>
           )}
 
-          <EditorCanvas
-            html={template.document}
-            zoom={zoom}
-            hidden={!!preview}
-            onReady={onReady}
-            onKey={onKey}
-            onTextEdited={() => commit()}
-            onDropBlock={(id, el, position) => {
-              const block = BLOCKS.find((b) => b.id === id);
-              if (block) insertHtml(block.html, { el, position }, { countdown: block.countdown });
-            }}
-          />
-
-          {preview && (
-            <div className="relative flex min-w-0 flex-1 flex-col items-center overflow-auto bg-zinc-800 p-6">
-              <div className="mb-3 flex items-center gap-3 text-xs text-zinc-300">
-                <DeviceIcon size={14} aria-hidden />
-                Preview · {DEVICES[device].label} · scripts and animations run here
-                <button
-                  type="button"
-                  onClick={() => setPreview(null)}
-                  className="rounded-md bg-white px-2.5 py-1 font-medium text-zinc-900 hover:bg-zinc-200"
-                >
-                  Back to editing (Esc)
+          <main className="relative flex min-w-0 flex-1 flex-col gap-2">
+            {picking && (
+              <div
+                role="status"
+                className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-zinc-900 py-1.5 pr-1.5 pl-4 text-xs font-medium whitespace-nowrap text-white shadow-xl"
+              >
+                Click something on the page
+                <button type="button" onClick={stopPicking} className="h-7 rounded-full bg-zinc-200 px-3 text-zinc-900">
+                  Cancel
                 </button>
               </div>
-              <div
-                className="w-full flex-1 overflow-hidden rounded-lg bg-white shadow-2xl"
-                style={{ maxWidth: DEVICES[device].width }}
-              >
-                <SiteFrame html={preview} title="Preview" />
+            )}
+            <EditorCanvas
+              html={openedDocument}
+              zoom={zoom}
+              onReady={onReady}
+              onKey={onKey}
+              onTextEdited={() => commit()}
+              onZoom={zoomTo}
+              onScale={(next) => {
+                scale.current = next;
+              }}
+              onDropBlock={(id, el, position) => {
+                const block = BLOCKS.find((b) => b.id === id);
+                if (block) insertHtml(block.html, { el, position }, { countdown: block.countdown });
+              }}
+            />
+            {timeline && (
+              <div className="shrink-0 overflow-hidden rounded-2xl border border-zinc-200">
+                <Timeline onClose={() => setTimeline(false)} />
               </div>
-            </div>
-          )}
+            )}
+          </main>
 
-          {inspectorOpen && !preview && (
-            <aside className="w-80 shrink-0 overflow-y-auto border-l border-zinc-200 bg-white">
+          {!focus && (
+            <SidePanel id="right" side="right" label="Inspector" initial={320}>
               <Inspector />
-            </aside>
+            </SidePanel>
           )}
         </div>
+
+        <StatusBar
+          zoom={zoom}
+          onZoom={setZoom}
+          onZoomStep={zoomStep}
+          outlines={outlines}
+          onOutlines={() => setOutlines((v) => !v)}
+          timeline={timeline}
+          onTimeline={() => setTimeline((v) => !v)}
+          focus={focus}
+          onFocus={() => setFocus((v) => !v)}
+        />
       </div>
 
+      {preview && <FullPreview html={preview} device={device} icons={DEVICE_ICONS} onClose={() => setPreview(null)} />}
+      {searching && <CommandPalette commands={commands()} onClose={() => setSearching(false)} />}
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ConfirmDialog
         open={leaving}
@@ -591,7 +867,10 @@ export function TemplateEditor({ template }: { template: EditorTemplate }) {
         message="Your latest changes to this template have not been saved."
         confirmLabel="Leave"
         onCancel={() => setLeaving(false)}
-        onConfirm={() => router.push("/admin/templates")}
+        onConfirm={() => {
+          forgetUnsaved(workId);
+          router.push(home);
+        }}
       />
     </EditorContext.Provider>
   );

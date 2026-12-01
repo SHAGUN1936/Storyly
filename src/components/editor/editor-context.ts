@@ -25,6 +25,14 @@ export type EditorApi = {
   selected: HTMLElement | null;
   select: (el: HTMLElement | null, opts?: { scroll?: boolean }) => void;
   view: View;
+  /** A click on an element, on the canvas or in Layers: picks it as a target if one is being chosen, else selects it. */
+  choose: (el: HTMLElement | null, opts?: { scroll?: boolean }) => void;
+  /** Lets the user choose an element by clicking it on the page (Esc cancels). */
+  pickTarget: (onPick: (el: HTMLElement) => void) => void;
+  /** Opens the Music panel. A page has one song, so this is the only place to change it. */
+  openMusic: () => void;
+  /** True while an element is being chosen that way. */
+  picking: boolean;
   /** Switch page (closes any popup) or open/close a popup. */
   setView: (view: Partial<View>) => void;
   /** What the canvas shows: the open popup, the current page, or the whole body. */

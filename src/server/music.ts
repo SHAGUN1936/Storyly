@@ -1,6 +1,6 @@
 // Song search for the Music Engine. No API keys needed.
 //   itunes  → any song, 30-second preview
-//   archive → full-length royalty-free / public-domain tracks (Internet Archive)
+//   archive → full-length public-domain / Creative Commons tracks (Internet Archive)
 
 import "server-only";
 import { HttpError } from "@/lib/http";
@@ -16,6 +16,8 @@ export type Track = {
   artist: string;
   url: string;
   artwork: string;
+  /** Where the song comes from. Pages show it as the credit. */
+  link: string;
   duration: number;
   /** Full-length track whose file URL is looked up later with resolveArchiveTrack(). */
   full?: boolean;
@@ -34,7 +36,11 @@ export async function searchMusic(query: string, source: MusicSource): Promise<T
   const unavailable = "Music search is unavailable right now.";
 
   if (source === "archive") {
-    const q = encodeURIComponent(`(${query}) AND mediatype:(audio)`);
+    // Only licences that allow use on any website, with a credit. Letters and digits only: the words go inside a query.
+    const words = query.replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").trim();
+    if (!words) return [];
+    const licences = `licenseurl:(*publicdomain* OR *licenses\\/by\\/* OR *licenses\\/by-sa\\/*)`;
+    const q = encodeURIComponent(`(${words}) AND mediatype:(audio) AND format:(MP3) AND ${licences}`);
     const data = await getJson<{ response?: { docs?: Array<Record<string, unknown>> } }>(
       `https://archive.org/advancedsearch.php?q=${q}&fl[]=identifier&fl[]=title&fl[]=creator&rows=24&page=1&output=json`,
       unavailable,
@@ -47,6 +53,7 @@ export async function searchMusic(query: string, source: MusicSource): Promise<T
         title: first(doc.title) || id,
         artist: first(doc.creator) || "",
         artwork: `https://archive.org/services/img/${encodeURIComponent(id)}`,
+        link: `https://archive.org/details/${encodeURIComponent(id)}`,
         url: "",
         full: true,
         duration: 0,
@@ -66,6 +73,7 @@ export async function searchMusic(query: string, source: MusicSource): Promise<T
       artist: String(t.artistName || ""),
       url: String(t.previewUrl),
       artwork: String(t.artworkUrl100 || "").replace("100x100", "200x200"),
+      link: String(t.trackViewUrl || ""),
       duration: t.trackTimeMillis ? Math.round(Number(t.trackTimeMillis) / 1000) : 30,
     }));
 }
@@ -73,7 +81,7 @@ export async function searchMusic(query: string, source: MusicSource): Promise<T
 /** Finds the playable MP3/OGG file of an Internet Archive item. */
 export async function resolveArchiveTrack(id: string) {
   const failed = "Could not load that track.";
-  const meta = await getJson<{ files?: Array<Record<string, string>>; server?: string; dir?: string }>(
+  const meta = await getJson<{ files?: Array<Record<string, string>> }>(
     `https://archive.org/metadata/${encodeURIComponent(id)}`,
     failed,
   );
@@ -87,7 +95,8 @@ export async function resolveArchiveTrack(id: string) {
     : Math.round(Number(length) || 0);
 
   return {
-    url: `https://${meta.server || "archive.org"}${meta.dir || `/${id}`}/${encodeURIComponent(file.name)}`,
+    // This address keeps working when the Archive moves files between its servers
+    url: `https://archive.org/download/${encodeURIComponent(id)}/${file.name.split("/").map(encodeURIComponent).join("/")}`,
     duration,
     title: file.title || "",
   };

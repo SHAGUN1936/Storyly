@@ -4,12 +4,25 @@
 
 import { cn } from "@/lib/utils";
 
-export function SiteFrame({ html, title, className }: { html: string; title: string; className?: string }) {
+export function SiteFrame({
+  html,
+  title,
+  className,
+  ref,
+}: {
+  html: string;
+  title: string;
+  className?: string;
+  ref?: React.Ref<HTMLIFrameElement>;
+}) {
   return (
     <iframe
+      ref={ref}
       srcDoc={html}
       title={title}
       sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"
+      // Full screen only (for videos). Never add the microphone, camera or sensors: any template's code runs here
+      allow="fullscreen *"
       referrerPolicy="no-referrer"
       loading="lazy"
       className={cn("block size-full border-0 bg-white", className)}

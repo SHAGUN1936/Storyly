@@ -2,18 +2,29 @@
 //
 // status "draft"     → still being edited
 // status "pending"   → video template waiting for processPage()
-// status "completed" → published and shareable at /watch/<shareSlug>
+// status "completed" → published and shareable at /for/<shareSlug>
 
 import "server-only";
 import type { Page, Prisma } from "@prisma/client";
 import { customAlphabet } from "nanoid";
 import QRCode from "qrcode";
-import type { z } from "zod";
-import { siteUrl } from "@/config/site";
+import { z } from "zod";
+import { sharePath, siteUrl } from "@/config/site";
 import { uploadToCloudinary, videoThumbnailOf } from "@/lib/cloudinary";
 import { db } from "@/lib/db";
 import { renderVideo } from "@/lib/ffmpeg";
+import { isPageFont } from "@/lib/fonts";
 import { HttpError } from "@/lib/http";
+import { canEditPage, cleanName, eventDateProblem, nameProblem, nameSlug, readFormattedDate } from "@/lib/page-rules";
+import {
+  hasWishForm,
+  isSiteStructure,
+  readSlots,
+  showsRecipient,
+  type Slot,
+  type SiteStructure,
+} from "@/lib/site-template";
+import { parseSong } from "@/lib/song";
 import {
   isJsonObject,
   isWebPageStructure,
@@ -26,7 +37,10 @@ import { isImageUrl, toId } from "@/lib/utils";
 import type { createPageSchema, saveDraftSchema } from "@/lib/validators";
 import { findSourceTemplate, type TemplateSourceType } from "./templates";
 
-const newShareSlug = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 12);
+const randomSlug = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 12);
+
+/** The random part keeps links unguessable; the name in front shows who the page is for. */
+const newShareSlug = (name?: string | null) => [nameSlug(name ?? ""), randomSlug()].filter(Boolean).join("-");
 
 type SourceTemplate = Awaited<ReturnType<typeof findSourceTemplate>>;
 
@@ -84,6 +98,17 @@ async function ownedPage(id: string, userId: string, notFound = "Page not found"
   return page;
 }
 
+/**
+ * Pages made from a site template are only created and changed by createSitePage() and updateSitePage(),
+ * which keep the name and the date rules. The general save functions must refuse them, whether the page
+ * already is one or the request tries to turn it into one.
+ */
+function refuseSitePage(customizations: JsonObject, page?: Page) {
+  if (page?.eventDate || isSiteStructure(customizations.structureSnapshot)) {
+    throw new HttpError(400, "This page can only be edited from My pages.");
+  }
+}
+
 /** Template info shown next to a page (name, category, thumbnail, structure). */
 function templateSummary(template: SourceTemplate) {
   if (!template) return null;
@@ -116,7 +141,7 @@ export async function getMyPage(id: string, userId: string) {
   return page;
 }
 
-/** A published page for the public /watch/<slug> link. */
+/** A published page for its public link (/for/<slug>). */
 export async function getSharedPage(slug: string) {
   const page = await db.page.findUnique({ where: { shareSlug: slug } });
   if (!page || page.status !== "completed") return null;
@@ -128,6 +153,8 @@ export async function getSharedPage(slug: string) {
     videoUrl: page.videoUrl,
     thumbnailUrl: page.thumbnailUrl,
     shareSlug: page.shareSlug,
+    /** The address itself stays private. */
+    acceptsWishes: !!page.wishEmail,
     createdAt: page.createdAt,
     template: templateSummary(template),
     customizations: {
@@ -137,14 +164,25 @@ export async function getSharedPage(slug: string) {
   };
 }
 
-/** Share link + QR code image for one of the user's pages. */
+/** How many of the user's own photos they can choose from for the QR code. */
+const QR_PHOTOS = 5;
+
+/**
+ * Share link and QR code for one of the user's pages. The browser draws the QR code over one of `pictures`;
+ * `qrCode` is a plain one. The template's own cover comes first: the user's photos are only used if they choose one.
+ */
 export async function getShareInfo(id: string, userId: string, requestOrigin: string) {
   const page = await ownedPage(id, userId);
-  const shareUrl = `${siteUrl(requestOrigin)}/watch/${page.shareSlug}`;
+  const shareUrl = `${siteUrl(requestOrigin)}${sharePath(page.shareSlug)}`;
+  const customizations = asObject(page.customizations);
+  const cover = customizations.templateThumb;
+  const { slots, media } = filledMedia(customizations);
+  const photos = [...new Set([...slots, ...media].filter(isImageUrl))].filter((photo) => photo !== cover);
   return {
     shareUrl,
     qrCode: await QRCode.toDataURL(shareUrl, { width: 300, margin: 2 }),
     recipientName: page.recipientName ?? "",
+    pictures: [cover, ...photos.slice(0, QR_PHOTOS)].filter((p): p is string => typeof p === "string" && !!p),
   };
 }
 
@@ -167,15 +205,107 @@ async function sourceForNewPage(templateId: string, sourceType: TemplateSourceTy
 export async function createPage(userId: string, input: z.output<typeof createPageSchema>) {
   const { template, blocked } = await sourceForNewPage(input.templateId, input.sourceType, input.customizations);
   if (blocked) throw new HttpError(404, "Website not found");
+  const customizations = withSnapshot(input.customizations, template);
+  refuseSitePage(customizations);
   return db.page.create({
     data: {
       userId,
       templateId: input.templateId,
       sourceType: input.sourceType,
       recipientName: input.recipientName || undefined,
-      customizations: toJson(withTemplateMeta(withSnapshot(input.customizations, template), template)),
-      shareSlug: newShareSlug(),
+      customizations: toJson(withTemplateMeta(customizations, template)),
+      shareSlug: newShareSlug(input.recipientName),
       status: "pending",
+    },
+  });
+}
+
+type SitePageSettings = { eventDate: string; wishEmail?: string };
+type SitePageDetails = SitePageSettings & { values: Record<string, string> };
+
+/** Settings can only be what their control offers; photos must be web links. */
+function isAllowedValue(slot: Slot, value: string) {
+  if (slot.type === "image") return /^https:\/\/\S+$/i.test(value);
+  if (slot.input === "song") return !value || !!parseSong(value);
+  if (slot.input === "font") return isPageFont(value);
+  if (slot.input === "date") return !!readFormattedDate(value);
+  if (slot.input === "choice") return !!slot.options?.some((o) => o.value === value);
+  return true;
+}
+
+/** Checks a page's date and wish email. */
+function sitePageSettings(structure: SiteStructure, { eventDate, wishEmail }: SitePageSettings) {
+  const dateProblem = eventDateProblem(eventDate);
+  if (dateProblem) throw new HttpError(400, dateProblem);
+
+  const email = hasWishForm(structure) ? wishEmail?.trim() : "";
+  if (email && !z.email().safeParse(email).success) {
+    throw new HttpError(400, "Enter a valid email for the wishes, or leave it empty.");
+  }
+  return { eventDate, wishEmail: email || null };
+}
+
+/** Checks the details and keeps only the template's own editable parts. */
+function sitePageData(structure: SiteStructure, { values, ...settings }: SitePageDetails) {
+  const slots: Record<string, string> = {};
+  for (const slot of structure.slots) {
+    const value = values[slot.id];
+    if (typeof value !== "string" || value === slot.default) continue;
+    if (!isAllowedValue(slot, value)) continue;
+    slots[slot.id] = value.slice(0, 2000);
+  }
+  return { slots, ...sitePageSettings(structure, settings) };
+}
+
+/** One of the user's site pages that can still be edited. */
+async function editableSitePage(id: string, userId: string) {
+  const page = await ownedPage(id, userId);
+  const customizations = asObject(page.customizations);
+  const structure: unknown = customizations.structureSnapshot;
+  if (!isSiteStructure(structure)) throw new HttpError(400, "This page can't be edited here.");
+  if (!canEditPage(page)) throw new HttpError(403, "The date of this page has passed, so it can only be viewed.");
+  return { page, customizations, structure };
+}
+
+/** Creates and publishes a page from a site template. The name is locked from here on. */
+export async function createSitePage(
+  userId: string,
+  template: { id: string; structure: SiteStructure },
+  { name, ...details }: SitePageDetails & { name: string },
+) {
+  const problem = nameProblem(name);
+  if (problem) throw new HttpError(400, problem);
+  const recipientName = cleanName(name);
+  const { slots, eventDate, wishEmail } = sitePageData(template.structure, details);
+  const source = await findSourceTemplate(template.id, "Template");
+  const customizations = withTemplateMeta({ slots, structureSnapshot: template.structure, pageKind: "web" }, source);
+  return db.page.create({
+    data: {
+      userId,
+      templateId: template.id,
+      sourceType: "Template",
+      recipientName,
+      eventDate,
+      wishEmail,
+      customizations: toJson(customizations),
+      thumbnailUrl: pickThumbnail({ slots }, source?.thumbnailUrl),
+      shareSlug: newShareSlug(recipientName),
+      status: "completed",
+    },
+  });
+}
+
+/** Saves changes to a published site page, on the same link. Never touches its name, link or design. */
+export async function updateSitePage(id: string, userId: string, details: SitePageDetails) {
+  const { page, customizations, structure } = await editableSitePage(id, userId);
+  const { slots, eventDate, wishEmail } = sitePageData(structure, details);
+  return db.page.update({
+    where: { id: page.id },
+    data: {
+      eventDate,
+      wishEmail,
+      customizations: toJson({ ...customizations, slots }),
+      thumbnailUrl: pickThumbnail({ slots }, String(customizations.templateThumb ?? ""), page.thumbnailUrl),
     },
   });
 }
@@ -192,6 +322,7 @@ export async function saveDraft(userId: string, input: z.output<typeof saveDraft
     }
     const template = await findSourceTemplate(page.templateId, page.sourceType);
     const merged = withSnapshot({ ...asObject(page.customizations), ...input.customizations }, template);
+    refuseSitePage(merged, page);
     return db.page.update({
       where: { id: page.id },
       data: {
@@ -208,6 +339,7 @@ export async function saveDraft(userId: string, input: z.output<typeof saveDraft
   if (!templateId) throw new HttpError(400, "templateId required for new drafts");
   const { template } = await sourceForNewPage(templateId, input.sourceType, input.customizations);
   const customizations = withTemplateMeta(withSnapshot(input.customizations, template), template);
+  refuseSitePage(customizations);
   return db.page.create({
     data: {
       userId,
@@ -215,7 +347,7 @@ export async function saveDraft(userId: string, input: z.output<typeof saveDraft
       sourceType: input.sourceType,
       recipientName: input.recipientName || undefined,
       customizations: toJson(customizations),
-      shareSlug: newShareSlug(),
+      shareSlug: newShareSlug(input.recipientName),
       status: "draft",
       thumbnailUrl: pickThumbnail(customizations, template?.thumbnailUrl),
     },
@@ -231,7 +363,10 @@ export async function updatePage(id: string, userId: string, patch: JsonObject) 
   if (page.status === "processing") throw new HttpError(400, "Cannot edit while processing");
 
   const template = await findSourceTemplate(page.templateId, page.sourceType);
+  const before = withSnapshot(asObject(page.customizations), template);
   const merged = withSnapshot({ ...asObject(page.customizations), ...patch }, template);
+  refuseSitePage(before, page);
+  refuseSitePage(merged);
 
   if (isWebPageStructure(merged.structureSnapshot)) {
     return publishAsWebPage(page, merged, template);
@@ -248,6 +383,34 @@ export async function updatePage(id: string, userId: string, patch: JsonObject) 
         thumbnailUrl: template?.thumbnailUrl || page.thumbnailUrl || "",
       }),
     },
+  });
+}
+
+/** Saves only a page's date and wish email. Its design and details stay as they are. */
+export async function updateSitePageSettings(id: string, userId: string, settings: SitePageSettings) {
+  const { page, structure } = await editableSitePage(id, userId);
+  return db.page.update({ where: { id: page.id }, data: sitePageSettings(structure, settings) });
+}
+
+/** Largest page design (Mongo documents are limited to 16 MB). */
+const DESIGN_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Saves a page's own design from the full editor (admins, on their own pages). The editor already contains the
+ * page's details, so they become part of the design. The same rules apply: the name stays, and nothing
+ * changes after the date.
+ */
+export async function updateSitePageDesign(id: string, userId: string, document: string) {
+  const { page, customizations, structure: before } = await editableSitePage(id, userId);
+  if (Buffer.byteLength(document) > DESIGN_MAX_BYTES) throw new HttpError(400, "The page is larger than 4 MB.");
+  if (!/<body[\s>]/i.test(document)) throw new HttpError(400, "The page is missing its <body>.");
+  if (showsRecipient(before.document) && !showsRecipient(document)) {
+    throw new HttpError(400, "Keep the name on the page: it can't be removed.");
+  }
+  const structure: SiteStructure = { type: "site", document, slots: readSlots(document) };
+  return db.page.update({
+    where: { id: page.id },
+    data: { customizations: toJson({ ...customizations, structureSnapshot: structure, slots: {} }) },
   });
 }
 

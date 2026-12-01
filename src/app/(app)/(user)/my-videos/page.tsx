@@ -4,6 +4,7 @@ import { AppPage } from "@/components/app/app-page";
 import { MyPagesView, type MyPageItem } from "@/components/app/my-pages-view";
 import { ButtonLink } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
+import { canEditPage, formatEventDate } from "@/lib/page-rules";
 import { isJsonObject } from "@/lib/structure";
 import { listMyPages } from "@/server/pages";
 
@@ -25,6 +26,8 @@ export default async function MyPagesPage() {
       thumbnailUrl: p.thumbnailUrl || p.template?.thumbnailUrl || String(meta.templateThumb || ""),
       shareSlug: p.shareSlug ?? "",
       createdAt: p.createdAt.toISOString(),
+      eventDate: p.eventDate ? formatEventDate(p.eventDate) : "",
+      canEdit: canEditPage(p),
     };
   });
 

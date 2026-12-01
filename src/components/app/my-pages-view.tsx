@@ -1,13 +1,14 @@
 "use client";
 
 // My pages: filter tabs (All / Drafts / Published / Liked), search, and a card per page
-// with Share (link + QR), View and Delete.
+// with Share (link + QR), View, Edit (until the page's date has passed) and Delete.
 
-import { FileText, Heart, ImageOff, Search, Share2, Trash2 } from "lucide-react";
+import { FileText, Heart, ImageOff, Lock, Search, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { sharePath } from "@/config/site";
 import { deleteMyPage } from "@/app/(app)/(user)/_actions/pages";
 import { ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -27,6 +28,9 @@ export type MyPageItem = {
   thumbnailUrl: string;
   shareSlug: string;
   createdAt: string;
+  /** Last day it can be edited, e.g. "5 December 2026". Empty for older pages. */
+  eventDate: string;
+  canEdit: boolean;
 };
 
 const FILTERS = [
@@ -196,6 +200,12 @@ function PageCard({ page, onShare }: { page: MyPageItem; onShare: () => void }) 
           {page.recipientName ? `For ${page.recipientName} · ` : ""}
           {new Date(page.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
         </p>
+        {published && page.eventDate && (
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-zinc-500">
+            {!page.canEdit && <Lock size={13} aria-hidden />}
+            {page.canEdit ? `Editable until ${page.eventDate}` : `View only since ${page.eventDate} passed`}
+          </p>
+        )}
         <div className="mt-4 flex items-center gap-2">
           {published ? (
             <>
@@ -207,12 +217,20 @@ function PageCard({ page, onShare }: { page: MyPageItem; onShare: () => void }) 
                 <Share2 size={14} aria-hidden /> Share
               </button>
               <Link
-                href={`/watch/${page.shareSlug}`}
+                href={sharePath(page.shareSlug)}
                 target="_blank"
                 className="inline-flex h-9 items-center rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
               >
                 View
               </Link>
+              {page.canEdit && (
+                <Link
+                  href={`/my-videos/${page.id}/edit`}
+                  className="inline-flex h-9 items-center rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                >
+                  Edit
+                </Link>
+              )}
             </>
           ) : (
             <span className="text-sm text-zinc-500">Editing returns with the new editor</span>

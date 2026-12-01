@@ -26,11 +26,17 @@ function cleanStructure(raw: unknown) {
 
 // ---------- Browsing ----------
 
-/** Browse grid: published official templates first, then published community templates. */
-export async function listPublishedTemplates(category?: string) {
+/**
+ * Browse grid: published official templates first, then published community templates.
+ * With includeDrafts (admins only) unpublished official templates are listed too, so admins can try them in the studio.
+ */
+export async function listPublishedTemplates(category?: string, { includeDrafts = false } = {}) {
   const byCategory = category ? { category } : {};
   const [official, community] = await Promise.all([
-    db.template.findMany({ where: { ...byCategory, published: true }, orderBy: { createdAt: "desc" } }),
+    db.template.findMany({
+      where: { ...byCategory, ...(includeDrafts ? {} : { published: true }) },
+      orderBy: [{ published: "asc" }, { createdAt: "desc" }],
+    }),
     db.builderTemplate.findMany({
       where: { ...byCategory, published: true, approved: true },
       include: { builder: builderInfo },

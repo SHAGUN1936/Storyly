@@ -38,10 +38,6 @@ export function Textarea({ className, ...props }: React.ComponentProps<"textarea
   return <textarea rows={4} className={cn(control, "resize-y py-2.5", className)} {...props} />;
 }
 
-export function Select({ className, ...props }: React.ComponentProps<"select">) {
-  return <select className={cn(control, "h-10 cursor-pointer", className)} {...props} />;
-}
-
 /** Password input with a show/hide button. */
 export function PasswordInput({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {
   const [visible, setVisible] = useState(false);

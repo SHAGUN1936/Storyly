@@ -5,7 +5,8 @@
 import { PenLine } from "lucide-react";
 import { removeTemplate, saveTemplateDetails } from "@/app/(app)/admin/_actions/templates";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { FormDropdown } from "@/components/ui/dropdown";
+import { Field, Input, Textarea } from "@/components/ui/form-controls";
 import { TEMPLATE_CATEGORIES } from "@/lib/constants";
 import { elementName } from "@/lib/editor/dom";
 import { LABEL_ATTR, SLOT_ATTR } from "@/lib/site-template";
@@ -32,11 +33,12 @@ export function SettingsPanel({ template }: { template: TemplateDetails }) {
             <Input name="name" defaultValue={template.name} required maxLength={60} />
           </Field>
           <Field label="Category">
-            <Select name="category" defaultValue={template.category}>
-              {TEMPLATE_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
+            <FormDropdown
+              name="category"
+              label="Category"
+              defaultValue={template.category}
+              options={TEMPLATE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+            />
           </Field>
           <Field label="Description">
             <Textarea name="description" defaultValue={template.description} rows={3} maxLength={300} />

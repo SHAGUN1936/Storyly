@@ -3,7 +3,7 @@
 // Admin menu on phones and tablets: a hamburger in the top bar that opens a side drawer
 // with every admin page, the website link and sign out.
 
-import { ExternalLink, Menu } from "lucide-react";
+import { ExternalLink, LayoutGrid, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -36,6 +36,9 @@ export function AdminMobileMenu({ email }: { email: string }) {
         footer={
           <div className="space-y-3">
             <p className="truncate text-xs text-zinc-500">{email}</p>
+            <Link href="/studio" className={buttonClasses({ variant: "secondary", size: "sm", className: "w-full" })}>
+              <LayoutGrid size={14} aria-hidden /> Open Studio
+            </Link>
             <div className="grid grid-cols-2 gap-2">
               <Link
                 href="/"

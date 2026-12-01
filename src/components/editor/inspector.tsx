@@ -14,13 +14,14 @@ import {
   Eye,
   EyeOff,
   Italic,
-  Play,
+  Music,
   Smartphone,
   Trash2,
   Underline,
   Upload,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { DatePicker } from "@/components/ui/date-picker";
 import { mapEmbedUrl, toEmbedUrl } from "@/lib/editor/blocks";
 import {
   clearMobileStyles,
@@ -33,32 +34,26 @@ import {
   uniqueSlotId,
 } from "@/lib/editor/dom";
 import { isPart } from "@/lib/editor/pages";
-import { ANIMATIONS, ensureFont, FONTS } from "@/lib/editor/runtime";
-import { humanizeSlotId, LABEL_ATTR, SLOT_ATTR } from "@/lib/site-template";
-import { cn } from "@/lib/utils";
+import { ensureFont, FONTS } from "@/lib/editor/runtime";
+import { humanizeSlotId, LABEL_ATTR, MEDIA_ATTR, setMedia, SLOT_ATTR, VIDEO_SRC_ATTR } from "@/lib/site-template";
 import {
   ColorInput,
   IconButton,
+  NumberRow,
   PanelSection,
   Row,
   Segmented,
   SelectInput,
-  Slider,
   TextArea,
   TextInput,
   Toggle,
 } from "./controls";
 import { ActionSection, PartSection, SmartSection } from "./actions-section";
 import { useEditor } from "./editor-context";
+import { EffectsSection, GradientFields } from "./effects-section";
+import { MotionSection } from "./motion-section";
 
 const WEIGHTS = ["100", "200", "300", "400", "500", "600", "700", "800", "900"].map((w) => ({ value: w, label: w }));
-
-const SHADOWS = [
-  { value: "none", label: "None" },
-  { value: "0 1px 3px rgba(0,0,0,.12)", label: "S" },
-  { value: "0 8px 24px rgba(0,0,0,.12)", label: "M" },
-  { value: "0 20px 50px rgba(0,0,0,.18)", label: "L" },
-];
 
 const DISPLAYS = [
   { value: "block", label: "Block" },
@@ -71,40 +66,33 @@ const DISPLAYS = [
 /** "100.796875px" -> "100.8px" */
 const tidy = (value: string) => value.replace(/-?\d+\.\d+/g, (n) => String(Number(Number(n).toFixed(1))));
 
-/** Which shadow preset the element uses ("" if its shadow is something else). */
-function activeShadow(el: HTMLElement) {
-  const current = el.style.boxShadow;
-  if (!current) return getComputedStyle(el).boxShadow === "none" ? "none" : "";
-  const probe = el.ownerDocument.createElement("div").style;
-  return (
-    SHADOWS.find((s) => {
-      probe.boxShadow = s.value;
-      return probe.boxShadow === current;
-    })?.value ?? ""
-  );
-}
+const TABS = [
+  { value: "content", label: "Content" },
+  { value: "design", label: "Design" },
+  { value: "motion", label: "Motion" },
+] as const;
+type Tab = (typeof TABS)[number]["value"];
 
 export function Inspector() {
   const editor = useEditor();
   const { doc, selected, mobile } = editor;
+  const [chosenTab, setTab] = useState<Tab>("design");
   if (!doc) return null;
   const el = selected ?? doc.body;
   const isBody = el === doc.body;
-  // Read styles through the page's own window, so its media queries apply.
-  const cs = (el.ownerDocument.defaultView ?? window).getComputedStyle(el);
-  /** The value set on the element itself if any (desktop), else what the browser computed. */
-  const value = (prop: string) => tidy((!mobile && el.style.getPropertyValue(prop)) || cs.getPropertyValue(prop));
-  const set = (prop: string) => (v: string) => editor.setStyle(el, prop, v);
-
-  const text = isTextElement(el) || isBody;
-  const flexOrGrid = /flex|grid/.test(cs.display);
-
+  // The whole page has only a design
+  const tab = isBody ? "design" : chosenTab;
   return (
     <div className="pb-10">
       <Header el={el} isBody={isBody} />
+      {!isBody && (
+        <div className="border-b border-zinc-100 p-3">
+          <Segmented value={tab} onChange={setTab} options={[...TABS]} />
+        </div>
+      )}
 
-      {mobile && (
-        <div className="mx-4 mb-3 flex items-start gap-2 rounded-lg bg-zinc-100 px-3 py-2.5 text-xs leading-5 text-zinc-700">
+      {mobile && tab === "design" && (
+        <div className="m-4 flex items-start gap-2 rounded-lg bg-zinc-100 px-3 py-2.5 text-xs leading-5 text-zinc-700">
           <Smartphone size={14} className="mt-0.5 shrink-0" aria-hidden />
           <div className="flex-1">
             Style changes here apply to phones only.
@@ -124,16 +112,40 @@ export function Inspector() {
         </div>
       )}
 
-      {!isBody && <ContentSection el={el} />}
-      {!isBody && <PartSection el={el} />}
-      {!isBody && <SmartSection el={el} />}
-      {!isBody && <SlotSection el={el} />}
-      {!isBody && !isPart(el) && <ActionSection el={el} />}
+      {tab === "content" && (
+        <>
+          <ContentSection el={el} />
+          <PartSection el={el} />
+          <SmartSection el={el} />
+          {!isPart(el) && <ActionSection el={el} />}
+          <SlotSection el={el} />
+        </>
+      )}
+      {tab === "motion" && <MotionSection el={el} />}
+      {tab === "design" && <DesignSections el={el} />}
+    </div>
+  );
+}
 
+/** Everything about how the element looks. */
+function DesignSections({ el }: { el: HTMLElement }) {
+  const { doc, mobile, setStyle } = useEditor();
+  if (!doc) return null;
+  // Read styles through the page's own window, so its media queries apply.
+  const cs = (doc.defaultView ?? window).getComputedStyle(el);
+  /** The value set on the element itself if any (desktop), else what the browser computed. */
+  const value = (prop: string) => tidy((!mobile && el.style.getPropertyValue(prop)) || cs.getPropertyValue(prop));
+  const set = (prop: string) => (v: string) => setStyle(el, prop, v);
+  const text = isTextElement(el) || el === doc.body;
+  const flexOrGrid = /flex|grid/.test(cs.display);
+
+  return (
+    <>
       {text && (
         <PanelSection title="Text">
           <Row label="Font">
             <SelectInput
+              label="Font"
               value={cs.fontFamily.split(",")[0].replace(/["']/g, "").trim()}
               options={FONTS.map((f) => ({ value: f.value, label: f.label }))}
               onChange={(family) => {
@@ -145,20 +157,14 @@ export function Inspector() {
             />
           </Row>
           <div className="grid grid-cols-2 gap-2">
-            <Row label="Size" compact>
-              <TextInput value={tidy(cs.fontSize)} onCommit={set("font-size")} />
-            </Row>
+            <NumberRow label="Size" compact value={tidy(cs.fontSize)} onCommit={set("font-size")} />
             <Row label="Weight" compact>
-              <SelectInput value={cs.fontWeight} options={WEIGHTS} onChange={set("font-weight")} />
+              <SelectInput label="Weight" value={cs.fontWeight} options={WEIGHTS} onChange={set("font-weight")} />
             </Row>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Row label="Line" compact>
-              <TextInput value={value("line-height")} onCommit={set("line-height")} title="Line height" />
-            </Row>
-            <Row label="Spacing" compact>
-              <TextInput value={value("letter-spacing")} onCommit={set("letter-spacing")} title="Letter spacing" />
-            </Row>
+            <NumberRow label="Line" compact value={value("line-height")} onCommit={set("line-height")} />
+            <NumberRow label="Spacing" compact value={value("letter-spacing")} onCommit={set("letter-spacing")} />
           </div>
           <Row label="Colour">
             <ColorInput value={cs.color} onChange={set("color")} />
@@ -201,12 +207,8 @@ export function Inspector() {
 
       <PanelSection title="Size & spacing">
         <div className="grid grid-cols-2 gap-2">
-          <Row label="Width" compact>
-            <TextInput value={value("width")} onCommit={set("width")} placeholder="auto" />
-          </Row>
-          <Row label="Height" compact>
-            <TextInput value={value("height")} onCommit={set("height")} placeholder="auto" />
-          </Row>
+          <NumberRow label="Width" compact value={value("width")} onCommit={set("width")} placeholder="auto" />
+          <NumberRow label="Height" compact value={value("height")} onCommit={set("height")} placeholder="auto" />
         </div>
         <Row label="Max width">
           <TextInput value={value("max-width")} onCommit={set("max-width")} placeholder="none" />
@@ -214,7 +216,7 @@ export function Inspector() {
         <BoxSides label="Padding" prop="padding" value={value} set={set} />
         <BoxSides label="Margin" prop="margin" value={value} set={set} />
         <Row label="Display">
-          <SelectInput value={cs.display} options={DISPLAYS} onChange={set("display")} />
+          <SelectInput label="Display" value={cs.display} options={DISPLAYS} onChange={set("display")} />
         </Row>
         {flexOrGrid && (
           <>
@@ -232,6 +234,7 @@ export function Inspector() {
             )}
             <Row label="Align">
               <SelectInput
+                label="Align"
                 value={cs.alignItems}
                 onChange={set("align-items")}
                 options={["normal", "flex-start", "center", "flex-end", "stretch"].map((v) => ({ value: v, label: v }))}
@@ -239,6 +242,7 @@ export function Inspector() {
             </Row>
             <Row label="Justify">
               <SelectInput
+                label="Justify"
                 value={cs.justifyContent}
                 onChange={set("justify-content")}
                 options={["normal", "flex-start", "center", "flex-end", "space-between", "space-around"].map((v) => ({
@@ -247,26 +251,21 @@ export function Inspector() {
                 }))}
               />
             </Row>
-            <Row label="Gap">
-              <TextInput value={value("gap")} onCommit={set("gap")} />
-            </Row>
+            <NumberRow label="Gap" value={value("gap")} onCommit={set("gap")} />
           </>
         )}
       </PanelSection>
 
-      <BackgroundSection el={el} cs={cs} set={set} />
+      <BackgroundSection el={el} cs={cs} set={set} text={text} />
 
       <PanelSection title="Border" defaultOpen={false}>
         <div className="grid grid-cols-2 gap-2">
-          <Row label="Radius" compact>
-            <TextInput value={value("border-radius")} onCommit={set("border-radius")} />
-          </Row>
-          <Row label="Width" compact>
-            <TextInput value={value("border-width")} onCommit={set("border-width")} />
-          </Row>
+          <NumberRow label="Radius" compact value={value("border-radius")} onCommit={set("border-radius")} />
+          <NumberRow label="Width" compact value={value("border-width")} onCommit={set("border-width")} />
         </div>
         <Row label="Style">
           <SelectInput
+            label="Style"
             value={cs.borderStyle.split(" ")[0]}
             onChange={set("border-style")}
             options={["none", "solid", "dashed", "dotted", "double"].map((v) => ({ value: v, label: v }))}
@@ -277,50 +276,13 @@ export function Inspector() {
         </Row>
       </PanelSection>
 
-      <PanelSection title="Effects" defaultOpen={false}>
-        <Row label="Opacity">
-          <Slider
-            value={Math.round(Number(cs.opacity) * 100)}
-            min={0}
-            max={100}
-            onChange={(v) => set("opacity")(v === 100 ? "" : String(v / 100))}
-            format={(v) => `${v}%`}
-          />
-        </Row>
-        <Row label="Rotate">
-          <Slider
-            value={parseFloat(cs.rotate) || 0}
-            min={-180}
-            max={180}
-            onChange={(v) => set("rotate")(v ? `${v}deg` : "")}
-            format={(v) => `${v}°`}
-          />
-        </Row>
-        <Row label="Blur">
-          <Slider
-            value={parseFloat(cs.filter.match(/blur\(([\d.]+)px\)/)?.[1] ?? "0")}
-            min={0}
-            max={20}
-            onChange={(v) => set("filter")(v ? `blur(${v}px)` : "")}
-            format={(v) => `${v}px`}
-          />
-        </Row>
-        <Row label="Shadow">
-          <Segmented
-            value={activeShadow(el)}
-            onChange={(v) => set("box-shadow")(v === "none" ? "" : v)}
-            options={SHADOWS}
-          />
-        </Row>
-      </PanelSection>
-
-      {!isBody && <AnimationSection el={el} />}
-    </div>
+      <EffectsSection el={el} cs={cs} set={set} text={text} />
+    </>
   );
 }
 
 function Header({ el, isBody }: { el: HTMLElement; isBody: boolean }) {
-  const { select, shift, duplicate, toggleHidden, remove } = useEditor();
+  const { select, shift, duplicate, toggleHidden, remove, openMusic } = useEditor();
   const hidden = el.hasAttribute("data-storyly-hidden");
   return (
     <div className="sticky top-0 z-10 border-b border-zinc-100 bg-white px-4 py-3">
@@ -328,6 +290,15 @@ function Header({ el, isBody }: { el: HTMLElement; isBody: boolean }) {
         {isBody ? "Page" : kindName(el)}
       </p>
       <p className="truncate text-sm font-medium text-zinc-900">{isBody ? "Whole page" : elementName(el)}</p>
+      {el.closest("[data-storyly-music]") && (
+        <button
+          type="button"
+          onClick={openMusic}
+          className="mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 text-xs font-semibold text-white hover:bg-zinc-800"
+        >
+          <Music size={14} aria-hidden /> Change the song
+        </button>
+      )}
       {!isBody && (
         <div className="mt-2 flex gap-0.5">
           <IconButton label="Select parent" onClick={() => el.parentElement && select(el.parentElement)}>
@@ -381,7 +352,15 @@ function BoxSides({
   );
 }
 
-function UploadButton({ onUploaded, label = "Upload" }: { onUploaded: (url: string) => void; label?: string }) {
+function UploadButton({
+  onUploaded,
+  label = "Upload",
+  accept = "image/*",
+}: {
+  onUploaded: (url: string) => void;
+  label?: string;
+  accept?: string;
+}) {
   const { uploadImage } = useEditor();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -399,7 +378,7 @@ function UploadButton({ onUploaded, label = "Upload" }: { onUploaded: (url: stri
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept={accept}
         hidden
         onChange={async (e) => {
           const file = e.target.files?.[0];
@@ -446,15 +425,30 @@ function ContentSection({ el }: { el: HTMLElement }) {
   }
 
   if (isTag(el, "IMG")) {
+    const isMedia = el.hasAttribute(MEDIA_ATTR);
+    const setSource = (url: string) => {
+      if (isMedia && url) {
+        setMedia(el, url);
+        commit();
+      } else setAttr("src")(url);
+    };
+    const source = attr(VIDEO_SRC_ATTR) || attr("src");
     parts.push(
       <div key="img" className="space-y-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={attr("src")} alt="" className="max-h-32 w-full rounded-md bg-zinc-100 object-contain" />
-        <UploadButton label="Replace photo" onUploaded={setAttr("src")} />
+        <UploadButton
+          label={isMedia ? "Upload photo or video" : "Replace photo"}
+          accept={isMedia ? "image/*,video/mp4,video/quicktime,video/webm" : "image/*"}
+          onUploaded={setSource}
+        />
+        {attr(VIDEO_SRC_ATTR) && (
+          <p className="text-xs leading-5 text-zinc-500">Video added. It plays on the live page, not in the editor.</p>
+        )}
         <Row label="Link">
           <TextInput
-            value={attr("src").startsWith("data:") ? "" : attr("src")}
-            onCommit={setAttr("src")}
+            value={source.startsWith("data:") ? "" : source}
+            onCommit={setSource}
             type="url"
             placeholder="https://…"
           />
@@ -507,13 +501,11 @@ function ContentSection({ el }: { el: HTMLElement }) {
 
   if (el.hasAttribute("data-storyly-countdown")) {
     parts.push(
-      <Row key="countdown" label="Counts to">
-        <TextInput
-          type="datetime-local"
-          value={attr("data-storyly-countdown")}
-          onCommit={setAttr("data-storyly-countdown")}
-        />
-      </Row>,
+      <DateTimeInput
+        key="countdown"
+        value={attr("data-storyly-countdown")}
+        onChange={setAttr("data-storyly-countdown")}
+      />,
     );
   }
 
@@ -551,6 +543,33 @@ function ContentSection({ el }: { el: HTMLElement }) {
 
   if (!parts.length) return null;
   return <PanelSection title="Content">{parts}</PanelSection>;
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+const HOURS = Array.from({ length: 24 }, (_, h) => ({
+  value: two(h),
+  label: `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`,
+}));
+const MINUTES = Array.from({ length: 12 }, (_, i) => ({ value: two(i * 5), label: `:${two(i * 5)}` }));
+
+/** A date and time, kept as "2027-01-31T19:30". */
+function DateTimeInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [date = "", time = ""] = value.split("T");
+  const [hour = "00", minute = "00"] = time.split(":");
+  const save = (next: { date?: string; hour?: string; minute?: string }) => {
+    const all = { date, hour: hour || "00", minute, ...next };
+    if (all.date) onChange(`${all.date}T${all.hour}:${all.minute}`);
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-zinc-500">Counts to</p>
+      <DatePicker label="Counts to" value={date} onChange={(next) => save({ date: next })} />
+      <div className="grid grid-cols-2 gap-2">
+        <SelectInput label="Hour" value={hour} options={HOURS} onChange={(next) => save({ hour: next })} />
+        <SelectInput label="Minute" value={minute} options={MINUTES} onChange={(next) => save({ minute: next })} />
+      </div>
+    </div>
+  );
 }
 
 /** Turn an element into a part users fill in when they make a page from this template. */
@@ -602,8 +621,10 @@ function BackgroundSection({
   el,
   cs,
   set,
+  text,
 }: {
   el: HTMLElement;
+  text: boolean;
   cs: CSSStyleDeclaration;
   set: (prop: string) => (v: string) => void;
 }) {
@@ -629,7 +650,12 @@ function BackgroundSection({
           {(image || gradient) && (
             <button
               type="button"
-              onClick={() => set("background-image")("none")}
+              onClick={() => {
+                set("background-image")("none");
+                // Letters that only showed the gradient must be visible again
+                for (const prop of ["-webkit-background-clip", "background-clip", "-webkit-text-fill-color"])
+                  set(prop)("");
+              }}
               className="text-xs text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
             >
               Remove {image ? "image" : "gradient"}
@@ -637,6 +663,7 @@ function BackgroundSection({
           )}
         </div>
       </Row>
+      <GradientFields el={el} cs={cs} text={text} />
       {image && (
         <Row label="Size" compact>
           <Segmented
@@ -650,97 +677,6 @@ function BackgroundSection({
             ]}
           />
         </Row>
-      )}
-    </PanelSection>
-  );
-}
-
-function AnimationSection({ el }: { el: HTMLElement }) {
-  const { commit } = useEditor();
-  const anim = el.getAttribute("data-storyly-anim") ?? "";
-  const trigger = el.getAttribute("data-storyly-anim-on") === "scroll" ? "scroll" : "load";
-  const seconds = (name: string, fallback: number) => parseFloat(el.style.getPropertyValue(name)) || fallback;
-
-  const play = () => {
-    const name = el.getAttribute("data-storyly-anim");
-    if (!name) return;
-    el.removeAttribute("data-storyly-anim");
-    void el.offsetWidth; // restart the animation
-    el.setAttribute("data-storyly-anim", name);
-  };
-
-  const setVar = (name: string) => (v: number) => {
-    el.style.setProperty(name, `${v}s`);
-    commit(name);
-  };
-
-  return (
-    <PanelSection title="Animation" defaultOpen={!!anim}>
-      <Row label="Effect">
-        <SelectInput
-          value={anim}
-          options={[{ value: "", label: "None" }, ...ANIMATIONS.map((a) => ({ value: a.id, label: a.label }))]}
-          onChange={(v) => {
-            if (v) el.setAttribute("data-storyly-anim", v);
-            else {
-              el.removeAttribute("data-storyly-anim");
-              el.removeAttribute("data-storyly-anim-on");
-              el.style.removeProperty("--sl-dur");
-              el.style.removeProperty("--sl-delay");
-            }
-            commit();
-            play();
-          }}
-        />
-      </Row>
-      {anim && (
-        <>
-          <Row label="Starts">
-            <Segmented
-              value={trigger}
-              onChange={(v) => {
-                if (v === "scroll") el.setAttribute("data-storyly-anim-on", "scroll");
-                else el.removeAttribute("data-storyly-anim-on");
-                commit();
-              }}
-              options={[
-                { value: "load", label: "On open" },
-                { value: "scroll", label: "On scroll" },
-              ]}
-            />
-          </Row>
-          <Row label="Duration">
-            <Slider
-              value={seconds("--sl-dur", 0.8)}
-              min={0.2}
-              max={3}
-              step={0.1}
-              onChange={setVar("--sl-dur")}
-              format={(v) => `${v}s`}
-            />
-          </Row>
-          {trigger === "load" && (
-            <Row label="Delay">
-              <Slider
-                value={seconds("--sl-delay", 0)}
-                min={0}
-                max={3}
-                step={0.1}
-                onChange={setVar("--sl-delay")}
-                format={(v) => `${v}s`}
-              />
-            </Row>
-          )}
-          <button
-            type="button"
-            onClick={play}
-            className={cn(
-              "flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900",
-            )}
-          >
-            <Play size={13} aria-hidden /> Play
-          </button>
-        </>
       )}
     </PanelSection>
   );

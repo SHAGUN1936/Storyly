@@ -4,7 +4,7 @@
 // Elements from the iframe belong to another window, so `instanceof HTMLElement` is always false here:
 // check nodeType / tagName instead.
 
-import { LABEL_ATTR, SLOT_ATTR } from "@/lib/site-template";
+import { FEATURE_ATTR, LABEL_ATTR, SLOT_ATTR } from "@/lib/site-template";
 
 /** Attributes the editor puts on elements while editing. Never saved. */
 const EDITOR_ATTRS = [
@@ -15,17 +15,27 @@ const EDITOR_ATTRS = [
   "data-sl-wired",
   "data-sl-current",
   "data-sl-open",
+  "data-sl-outlines",
+  "data-sl-picking",
+  "data-sl-moving",
 ];
 
 /** Styles only the editor sees: hover/selection outlines, drop markers, clickable embeds. */
 const EDITOR_CSS = `
-html{scrollbar-width:thin}
-[data-sl-hover]:not([data-sl-selected]){outline:1px dashed rgba(24,24,27,.55)!important;outline-offset:1px}
-[data-sl-selected]{outline:2px solid #18181b!important;outline-offset:1px;box-shadow:0 0 0 4px rgba(255,255,255,.7)!important}
-[data-sl-editing]{outline:2px dashed #18181b!important;cursor:text!important}
-[data-sl-drop="before"]{box-shadow:0 -3px 0 0 #18181b!important}
-[data-sl-drop="after"]{box-shadow:0 3px 0 0 #18181b!important}
-[data-sl-drop="inside"]{outline:2px dashed #18181b!important;outline-offset:-2px}
+html{scrollbar-width:thin;scrollbar-color:#71717a #18181b}
+/* The panels read styles straight after changing them: a transition would give them a half-way value */
+*,*::before,*::after{transition:none!important}
+[data-sl-outlines] body *{outline:1px solid rgba(128,128,136,.45)}
+/* Black and white together, so these show on light and dark pages. The selection's box is drawn by the editor. */
+[data-sl-hover]:not([data-sl-selected]){outline:1px solid #fff!important;outline-offset:1px;box-shadow:0 0 0 3px rgba(9,9,11,.7)!important}
+[data-sl-editing]{outline:2px dashed #fff!important;outline-offset:2px;box-shadow:0 0 0 5px rgba(9,9,11,.7)!important;cursor:text!important}
+[data-sl-drop="before"]{box-shadow:0 -3px 0 0 #fff,0 -5px 0 0 #09090b!important}
+[data-sl-drop="after"]{box-shadow:0 3px 0 0 #fff,0 5px 0 0 #09090b!important}
+[data-sl-drop="inside"]{outline:2px dashed #fff!important;outline-offset:-2px;box-shadow:inset 0 0 0 4px rgba(9,9,11,.7)!important}
+[data-sl-selected]:not([data-sl-editing]),[data-sl-selected]:not([data-sl-editing]) *{cursor:move!important}
+[data-sl-moving] *{user-select:none!important;-webkit-user-select:none!important}
+[data-sl-picking],[data-sl-picking] *{cursor:crosshair!important}
+[data-sl-picking] [data-sl-selected],[data-sl-picking] [data-sl-selected] *{cursor:crosshair!important}
 iframe,video,embed,object{pointer-events:none!important}
 a,button,label{cursor:default!important}
 [data-storyly-page]:not([data-sl-current]){display:none!important}
@@ -138,7 +148,7 @@ export const isPlainText = (el: Element) => isTextElement(el) && el.children.len
 
 /** Name shown in the layers list and the inspector. */
 export function elementName(el: Element) {
-  const label = el.getAttribute(LABEL_ATTR);
+  const label = el.getAttribute(LABEL_ATTR) || el.getAttribute(FEATURE_ATTR);
   if (label) return label;
   if (el.hasAttribute("data-storyly-page")) return `Page: ${el.getAttribute("data-storyly-name") || "Untitled"}`;
   if (el.hasAttribute("data-storyly-popup")) return `Popup: ${el.getAttribute("data-storyly-name") || "Untitled"}`;
@@ -196,6 +206,14 @@ export function clearEditorAttrs(root: Element | Document, ...attrs: string[]) {
   }
 }
 
+/** While the editor plays an animation, its trigger waits in data-sl-playing (see animate.ts). Puts it back. */
+export function restoreTrigger(el: Element) {
+  const trigger = el.getAttribute("data-sl-playing");
+  if (trigger === null) return;
+  el.removeAttribute("data-sl-playing");
+  el.setAttribute("data-storyly-anim-on", trigger);
+}
+
 // The page's scripts never run in the editor. Giving them a type browsers ignore keeps them in the page
 // (and out of the console's "blocked script" warnings); the real type is put back when saving.
 const PAUSED_SCRIPT = "text/x-storyly-paused";
@@ -234,6 +252,7 @@ export function serialize(doc: Document) {
   const root = doc.documentElement.cloneNode(true) as HTMLElement;
   root.querySelectorAll("[data-sl-editor]").forEach((n) => n.remove());
   clearEditorAttrs(root);
+  root.querySelectorAll("[data-sl-playing]").forEach(restoreTrigger);
   resumeScripts(root);
   // Before the page's script runs, only the first page shows
   root.querySelectorAll("[data-storyly-page]").forEach((page, i) => page.toggleAttribute("hidden", i > 0));
@@ -267,7 +286,9 @@ export function uniqueSlotId(doc: Document, label: string) {
 export function cloneForInsert(el: Element) {
   const copy = el.cloneNode(true) as HTMLElement;
   for (const node of [copy, ...Array.from(copy.querySelectorAll("*"))]) {
-    for (const attr of [...EDITOR_ATTRS, SLOT_ATTR, LABEL_ATTR, "data-storyly-id", "id"]) node.removeAttribute(attr);
+    restoreTrigger(node);
+    for (const attr of [...EDITOR_ATTRS, SLOT_ATTR, LABEL_ATTR, "data-storyly-id", "data-storyly-key", "id"])
+      node.removeAttribute(attr);
     if (node.getAttribute("contenteditable") === "true") node.removeAttribute("contenteditable");
   }
   return copy;
@@ -344,12 +365,4 @@ export function clearMobileStyles(el: Element) {
   if (!rule) return;
   const media = rule.parentRule as CSSMediaRule;
   media.deleteRule(Array.from(media.cssRules).indexOf(rule));
-}
-
-/** "rgb(12, 34, 56)" -> "#0c2238". Transparent colours give "". */
-export function toHex(color: string) {
-  const m = color.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/);
-  if (!m) return color.startsWith("#") ? color : "";
-  if (m[4] !== undefined && Number(m[4]) === 0) return "";
-  return `#${[m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`;
 }

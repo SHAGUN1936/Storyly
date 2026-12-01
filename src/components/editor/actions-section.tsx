@@ -4,7 +4,8 @@
 //   <ActionSection>  what happens when the element is clicked (go to a page, open a popup, call…)
 //   <PartSection>    settings of a page or popup itself (name; popups can open by themselves)
 
-import { MousePointerClick } from "lucide-react";
+import { BURSTS, POPUP_STYLES } from "@/lib/editor/runtime";
+import { Crosshair, MousePointerClick } from "lucide-react";
 import { elementName } from "@/lib/editor/dom";
 import { listPages, listPopups, NAME_ATTR, PAGE_ATTR, POPUP_ATTR, scrollTargets } from "@/lib/editor/pages";
 import { PanelSection, Row, SelectInput, Slider, TextInput, Toggle } from "./controls";
@@ -19,11 +20,18 @@ const ACTIONS = [
   { value: "popup", label: "Open a popup" },
   { value: "close", label: "Close the popup" },
   { value: "scroll", label: "Scroll to a section" },
+  { value: "toggle", label: "Show or hide something" },
+  { value: "animate", label: "Play an animation" },
+  { value: "music", label: "Play or pause the music" },
+  { value: "copy", label: "Copy some text" },
   { value: "link", label: "Open a link" },
   { value: "call", label: "Call a number" },
   { value: "email", label: "Send an email" },
   { value: "whatsapp", label: "WhatsApp message" },
 ];
+
+const KEY_ATTR = "data-storyly-key";
+const newId = () => `sl-${Math.random().toString(36).slice(2, 8)}`;
 
 /** The address an action opens, so plain links (<a>) work even before the page's script runs. */
 function hrefFor(action: string, target: string) {
@@ -38,7 +46,7 @@ function hrefFor(action: string, target: string) {
 }
 
 export function ActionSection({ el }: { el: HTMLElement }) {
-  const { doc, commit, viewRoot } = useEditor();
+  const { doc, commit, viewRoot, pickTarget, select } = useEditor();
   if (!doc) return null;
   const action = el.getAttribute(ACTION_ATTR) ?? "";
   const target = el.getAttribute(TARGET_ATTR) ?? "";
@@ -62,15 +70,20 @@ export function ActionSection({ el }: { el: HTMLElement }) {
     commit();
   };
 
+  // "Show or hide" and "Play an animation" point at an element by its key
+  const byKey = action === "toggle" || action === "animate";
+  const targetEl = byKey && target ? doc.querySelector<HTMLElement>(`[${KEY_ATTR}="${CSS.escape(target)}"]`) : null;
+
   const pages = listPages(doc);
   const popups = listPopups(doc);
   const sections = scrollTargets(viewRoot ?? doc.body);
   const [number = "", message = ""] = action === "whatsapp" ? target.split("|") : [];
 
   return (
-    <PanelSection title="On click" defaultOpen={!!action || ["A", "BUTTON"].includes(el.tagName)}>
+    <PanelSection title="On click">
       <Row label="Action">
         <SelectInput
+          label="Action"
           value={action}
           options={ACTIONS}
           onChange={(next) => {
@@ -86,6 +99,7 @@ export function ActionSection({ el }: { el: HTMLElement }) {
         (pages.length > 1 ? (
           <Row label="Page">
             <SelectInput
+              label="Page"
               value={target}
               options={pages.map((p) => ({ value: p.id, label: p.name }))}
               onChange={(id) => apply("page", id)}
@@ -99,6 +113,7 @@ export function ActionSection({ el }: { el: HTMLElement }) {
         (popups.length ? (
           <Row label="Popup">
             <SelectInput
+              label="Popup"
               value={target}
               options={popups.map((p) => ({ value: p.id, label: p.name }))}
               onChange={(id) => apply("popup", id)}
@@ -108,11 +123,53 @@ export function ActionSection({ el }: { el: HTMLElement }) {
           <Hint>Add a popup in the Pages panel first, then choose it here.</Hint>
         ))}
 
+      {byKey && (
+        <>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!targetEl}
+              onClick={() => targetEl && select(targetEl, { scroll: true })}
+              className="min-w-0 flex-1 truncate text-left text-xs font-medium text-zinc-900 underline-offset-2 enabled:hover:underline disabled:text-zinc-500"
+            >
+              {targetEl ? elementName(targetEl) : target ? "It is no longer on the page" : "Nothing chosen yet"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                pickTarget((picked) => {
+                  if (!picked.getAttribute(KEY_ATTR)) picked.setAttribute(KEY_ATTR, newId());
+                  apply(action, picked.getAttribute(KEY_ATTR)!);
+                })
+              }
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-zinc-200 px-2.5 text-xs font-medium text-zinc-700 hover:border-zinc-900"
+            >
+              <Crosshair size={13} aria-hidden /> Choose on the page
+            </button>
+          </div>
+          {action === "toggle" && <Hint>To start with it hidden, use the eye beside it in Layers.</Hint>}
+          {action === "animate" && targetEl && !targetEl.hasAttribute("data-storyly-anim") && (
+            <Hint>Now choose an animation for it: click its name above, then open Motion.</Hint>
+          )}
+        </>
+      )}
+
+      {action === "music" && !doc.querySelector("[data-storyly-music]") && (
+        <Hint>This page has no music button yet. Add one from Insert.</Hint>
+      )}
+
+      {action === "copy" && (
+        <Row label="Text">
+          <TextInput value={target} onCommit={(v) => apply("copy", v)} placeholder="What to copy" />
+        </Row>
+      )}
+
       {action === "close" && <Hint>Closes whichever popup is open. Use it on a popup&apos;s buttons.</Hint>}
 
       {action === "scroll" && (
         <Row label="Section">
           <SelectInput
+            label="Section"
             value={target}
             options={[
               { value: "", label: "Choose…" },
@@ -121,7 +178,7 @@ export function ActionSection({ el }: { el: HTMLElement }) {
             onChange={(value) => {
               const section = value.startsWith("#") ? sections[Number(value.slice(1))] : doc.getElementById(value);
               if (!section) return;
-              if (!section.id) section.id = `sl-${Math.random().toString(36).slice(2, 8)}`;
+              if (!section.id) section.id = newId();
               apply("scroll", section.id);
             }}
           />
@@ -162,8 +219,21 @@ export function ActionSection({ el }: { el: HTMLElement }) {
         </>
       )}
 
-      {action && (
-        <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+      <Row label="Burst">
+        <SelectInput
+          label="Burst"
+          value={el.getAttribute("data-storyly-burst") ?? ""}
+          options={BURSTS}
+          onChange={(v) => {
+            if (v) el.setAttribute("data-storyly-burst", v);
+            else el.removeAttribute("data-storyly-burst");
+            commit();
+          }}
+        />
+      </Row>
+
+      {(action || el.hasAttribute("data-storyly-burst")) && (
+        <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
           <MousePointerClick size={12} aria-hidden /> Try it with Preview (eye icon in the top bar).
         </p>
       )}
@@ -171,11 +241,10 @@ export function ActionSection({ el }: { el: HTMLElement }) {
   );
 }
 
-/** Settings of an RSVP form or a music player (works when anything inside them is selected). */
+/** Settings of an RSVP form (works when anything inside it is selected). */
 export function SmartSection({ el }: { el: HTMLElement }) {
   const { commit } = useEditor();
   const form = el.closest<HTMLElement>("[data-storyly-form]");
-  const music = el.closest<HTMLElement>("[data-storyly-music]");
   const set = (node: HTMLElement, attr: string) => (value: string) => {
     node.setAttribute(attr, value);
     commit();
@@ -187,6 +256,7 @@ export function SmartSection({ el }: { el: HTMLElement }) {
       <PanelSection title="RSVP form">
         <Row label="Send to">
           <SelectInput
+            label="Send to"
             value={kind}
             options={[
               { value: "whatsapp", label: "My WhatsApp" },
@@ -217,21 +287,6 @@ export function SmartSection({ el }: { el: HTMLElement }) {
     );
   }
 
-  if (music) {
-    return (
-      <PanelSection title="Music">
-        <Row label="Song link">
-          <TextInput
-            value={music.getAttribute("data-storyly-music") ?? ""}
-            onCommit={set(music, "data-storyly-music")}
-            type="url"
-            placeholder="https://…/song.mp3"
-          />
-        </Row>
-        <Hint>A direct link to an .mp3 file. Guests press the button to play; it loops until paused.</Hint>
-      </PanelSection>
-    );
-  }
   return null;
 }
 
@@ -245,6 +300,7 @@ export function PartSection({ el }: { el: HTMLElement }) {
   const isPopup = el.hasAttribute(POPUP_ATTR);
   if (!isPopup && !el.hasAttribute(PAGE_ATTR)) return null;
   const auto = el.getAttribute("data-storyly-popup-auto");
+  const onScroll = el.getAttribute("data-storyly-popup-scroll");
 
   return (
     <PanelSection title={isPopup ? "Popup" : "Page"}>
@@ -259,6 +315,43 @@ export function PartSection({ el }: { el: HTMLElement }) {
       </Row>
       {isPopup && (
         <>
+          <Row label="Arrives">
+            <SelectInput
+              label="Popup arrives"
+              value={el.getAttribute("data-storyly-popup-style") ?? ""}
+              options={POPUP_STYLES}
+              onChange={(v) => {
+                if (v) el.setAttribute("data-storyly-popup-style", v);
+                else el.removeAttribute("data-storyly-popup-style");
+                commit();
+              }}
+            />
+          </Row>
+          <Toggle
+            label="Open by itself while scrolling"
+            checked={onScroll !== null}
+            onChange={(on) => {
+              if (on) el.setAttribute("data-storyly-popup-scroll", "50");
+              else el.removeAttribute("data-storyly-popup-scroll");
+              commit();
+            }}
+          />
+          {onScroll !== null && (
+            <Row label="After">
+              <Slider
+                label="How much of the page has been seen"
+                value={Number(onScroll) || 50}
+                min={5}
+                max={100}
+                step={5}
+                onChange={(v) => {
+                  el.setAttribute("data-storyly-popup-scroll", String(v));
+                  commit("popup-scroll");
+                }}
+                format={(v) => `${v}%`}
+              />
+            </Row>
+          )}
           <Toggle
             label="Open by itself when the page opens"
             checked={auto !== null}

@@ -11,6 +11,13 @@ export const siteConfig = {
 /** Live address of the site. QR codes and share links always point here, even when running locally. */
 const PUBLIC_SITE_URL = "https://storyly-rosy.vercel.app";
 
+/**
+ * Where a shared page is: /for/riya-sharma-k3x9… The name shows who it is for, and the code after it keeps the link
+ * private, because a name alone could be guessed. Links and QR codes shared earlier (/watch/…) still open.
+ */
+export const SHARE_PATH = "/for/";
+export const sharePath = (slug: string | null) => `${SHARE_PATH}${slug ?? ""}`;
+
 /** Public address of the site, used in share links and QR codes. NEXT_PUBLIC_SITE_URL overrides it. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function siteUrl(_requestOrigin?: string) {
