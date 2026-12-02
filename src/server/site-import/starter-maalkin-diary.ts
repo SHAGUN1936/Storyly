@@ -659,30 +659,32 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
   .album .pf{position:relative;z-index:1;width:100%;aspect-ratio:2/3}
   .album .stf__parent{margin:0 auto;max-width:none}
   .album .stf__item{background:#efe1c6}
+  .pf .plate{height:100%}
+  .album>.plate+.plate{margin-top:14px}
   /* pages: warm aged paper with a vignette and a gutter shadow toward the binding */
-  .plate{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:14px 13px 28px;box-sizing:border-box;width:100%;height:100%;color:#5a3e28;background:radial-gradient(128% 118% at 50% 40%,transparent 54%,rgba(74,46,20,.22)),linear-gradient(rgba(74,46,20,.05),transparent 24%),url("${src("aged")}") 42% 12%/620px,#efe1c6}
+  .plate{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:14px 13px 28px;box-sizing:border-box;width:100%;z-index:1;color:#5a3e28;background:radial-gradient(128% 118% at 50% 40%,transparent 54%,rgba(74,46,20,.22)),linear-gradient(rgba(74,46,20,.05),transparent 24%),url("${src("aged")}") 42% 12%/620px,#efe1c6}
   .plate::before{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 32px rgba(96,64,30,.22)}
   .plate.--left{box-shadow:inset -26px 0 30px -18px rgba(66,40,16,.6)}
   .plate.--right{box-shadow:inset 26px 0 30px -18px rgba(66,40,16,.6)}
   .plate::after{content:attr(data-n);position:absolute;right:16px;bottom:9px;z-index:4;font:600 13px/1 var(--display);letter-spacing:.06em;color:rgba(92,64,40,.5)}
   /* the vintage print: a white polaroid mat with a deeper bottom border, tilted and taped to the page */
-  /* The print takes all the room the page has, above its caption. (page-flip makes every page display:block,
-     so both are placed from the page's edges) */
-  .mount{position:absolute;left:13px;right:13px;top:14px;bottom:84px;box-sizing:border-box;padding:8px;border-radius:2px;rotate:-.8deg;background:linear-gradient(#fffdf7,#f3ead9);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 2px 4px rgba(40,24,10,.3),0 14px 24px -6px rgba(40,24,10,.46)}
+  /* In the flipbook the print takes all the room the page has, above its caption. (page-flip makes every page
+     display:block, so both are placed from the page's edges.) Anywhere else, as in the editor, pages just follow
+     one another */
+  .pf .mount{position:absolute;left:13px;right:13px;top:14px;bottom:84px;width:auto}
+  .pf .mount :is(img,video){height:100%}
+  .pf .plate figcaption{position:absolute;left:12px;right:12px;bottom:24px;height:54px}
+  .mount{position:relative;width:100%;box-sizing:border-box;padding:8px;border-radius:2px;rotate:-.8deg;background:linear-gradient(#fffdf7,#f3ead9);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 2px 4px rgba(40,24,10,.3),0 14px 24px -6px rgba(40,24,10,.46)}
   .plate.tilt-r .mount{rotate:.8deg}
-  .mount :is(img,video){width:100%;height:100%;object-fit:cover;background:#b49f80;-webkit-user-drag:none;display:block;box-shadow:inset 0 0 0 1px rgba(90,60,30,.15)}
+  .mount :is(img,video){width:100%;aspect-ratio:4/5;object-fit:cover;background:#b49f80;-webkit-user-drag:none;display:block;box-shadow:inset 0 0 0 1px rgba(90,60,30,.15)}
   /* two washi-tape strips holding the print at opposite corners */
   .mount::before,.mount::after{content:"";position:absolute;z-index:3;width:60px;height:23px;background:repeating-linear-gradient(90deg,rgba(228,198,152,.5) 0 7px,rgba(214,180,130,.44) 7px 14px);box-shadow:0 1px 2px rgba(40,24,10,.22);border-left:1px solid rgba(255,255,255,.22);border-right:1px solid rgba(255,255,255,.22)}
   .mount::before{left:-13px;top:14px;rotate:-44deg}
   .mount::after{right:-13px;bottom:44px;rotate:-44deg}
   .mount b{display:none}
-  .plate figcaption{position:absolute;left:12px;right:12px;bottom:24px;height:54px;display:flex;align-items:center;justify-content:center;text-align:center;font:600 clamp(19px,4.6vw,26px)/1.22 var(--hand);color:#6b4a2c;text-shadow:0 1px 0 rgba(255,250,235,.6)}
+  .plate figcaption{min-height:34px;display:flex;align-items:center;justify-content:center;text-align:center;font:600 clamp(19px,4.6vw,26px)/1.22 var(--hand);color:#6b4a2c;text-shadow:0 1px 0 rgba(255,250,235,.6)}
   /* Fallback (library blocked/offline): a plain vertical photo list, nothing blank */
   .album.fallback{padding:14px}
-  .album.fallback .mount{position:relative;inset:auto;width:100%}
-  .album.fallback .mount :is(img,video){height:auto}
-  .album.fallback .plate figcaption{position:static;height:auto}
-  .album.fallback .mount :is(img,video){aspect-ratio:4/5}
   .album.fallback::after{display:none}
   .album.fallback .pf{display:none}
   .album.fallback .plate{position:relative;width:100%;height:auto;margin:0 auto 18px;border-radius:4px}
@@ -1123,7 +1125,7 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
   <section class="leaf" id="cake" data-storyly-feature="Pop-up cake">
     ${line("olive", "aside out-l up")}${line("daisies", "aside out-r low")}
     ${heading("cake", "Cake", "Is panne mein jaadu hai", "Aapke janamdin ka cake")}
-    <div class="popup" aria-label="Kaagaz ka pop-up birthday cake">
+    <div class="popup has-photo" aria-label="Kaagaz ka pop-up birthday cake">
       <div class="stagep">
         <div class="ground"></div>
         <div class="backdrop">${thing("pop-back", "")}</div>
