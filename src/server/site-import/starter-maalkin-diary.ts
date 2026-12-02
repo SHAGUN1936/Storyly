@@ -1448,18 +1448,19 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
         // Her name, pressed into the leather in gold leaf
         function words(soft) {
           return pictureOf(1024, 768, function (c) {
-            var nameEl = gate.querySelector(".foil-name"), under = gate.querySelector(".foil-text");
-            var name = nameEl ? nameEl.textContent.trim() : "", text = under ? under.textContent.trim() : "", parts = name.split(/\s+/), size = 330, rows = [name];
+            var nameEl = gate.querySelector(".foil-name"), under = gate.querySelector(".foil-text"), forEl = gate.querySelector(".foil-for");
+            var name = nameEl ? nameEl.textContent.trim() : "", text = under ? under.textContent.trim() : "", forText = forEl ? forEl.textContent.trim() : "for", parts = name.split(/\s+/), size = 300, rows = [name];
             c.fillStyle = "#000"; c.fillRect(0, 0, 1024, 768);
             c.fillStyle = c.strokeStyle = "#fff"; c.lineWidth = 5; c.lineJoin = "round"; c.textAlign = "center"; c.textBaseline = "middle";
             if (soft) c.filter = "blur(3px)";
+            // top line (e.g. "Mere Alfaaz"), then a small "for", then the name big below -- same order as the cover
+            if (text) { c.font = "italic 600 150px " + display; c.fillText(text, 512, 232, 900); c.strokeText(text, 512, 232, 900); }
+            if (forText) { c.font = "italic 500 92px " + display; c.fillText(forText, 512, 342, 600); }
             function widest() { c.font = "400 " + size + "px " + family; return Math.max.apply(null, rows.map(function (r) { return c.measureText(r).width; })); }
             if (parts.length > 1 && widest() > 1500) rows = [parts.slice(0, Math.ceil(parts.length / 2)).join(" "), parts.slice(Math.ceil(parts.length / 2)).join(" ")];
-            while (size > 60 && (widest() > 900 || size * rows.length * 1.05 > 480)) size -= 6;
+            while (size > 60 && (widest() > 900 || size * rows.length * 1.05 > 320)) size -= 6;
             widest();
-            rows.forEach(function (r, n) { var y = 300 + (n - (rows.length - 1) / 2) * size * 1.02; c.fillText(r, 512, y); c.strokeText(r, 512, y); });
-            c.font = "italic 600 132px " + display;
-            c.fillText(text, 512, 350 + rows.length * size * 0.5 + 66, 860);
+            rows.forEach(function (r, n) { var y = 540 + (n - (rows.length - 1) / 2) * size * 1.02; c.fillText(r, 512, y); c.strokeText(r, 512, y); });
           });
         }
         var foil = add(new T.PlaneGeometry(1.92, 1.44), new T.MeshStandardMaterial({ color: 0xffd98a, metalness: 0.85, roughness: 0.34, emissive: 0xa8742a, emissiveIntensity: 0.55, alphaMap: words(false), bumpMap: words(true), bumpScale: 2.5, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), hinge, W / 2 + 0.1, 0.12, 0.076);
@@ -2417,185 +2418,234 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Great+Vibes&family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"></noscript>
 <style>
   /* FLIPBOOK-START */
-  /* ---------- Reading mode: scroll (default) or a grab-and-lift flip book ---------- */
+  /* ---------- Reading mode: scroll (default) or a real page-turn book (StPageFlip) ---------- */
   .read-toggle{position:fixed;left:14px;top:calc(14px + env(safe-area-inset-top));z-index:70;display:none;align-items:center;gap:7px;padding:9px 14px 9px 12px;border:0;border-radius:999px;cursor:pointer;font:600 13px/1 var(--body);color:#f3e7ce;background:linear-gradient(#2d5446,#1d3a2f);box-shadow:inset 0 0 0 1px rgba(226,192,120,.5),0 6px 16px rgba(20,12,6,.42)}
   .begun .read-toggle{display:inline-flex}
   .read-toggle svg{width:17px;height:17px;fill:none;stroke:#ecd9a6;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   .read-toggle .ln-flip{display:inline}.read-toggle .ln-scroll{display:none}
-  .bookmode .read-toggle .ln-flip{display:none}.bookmode .read-toggle .ln-scroll{display:inline}
+  .fbookon .read-toggle .ln-flip{display:none}.fbookon .read-toggle .ln-scroll{display:inline}
 
-  .bookmode{overflow:hidden;perspective:2400px;perspective-origin:50% 40%}
-  .bookmode body{overflow:hidden}
-  .bookmode footer,.bookmode .setup,.bookmode [data-storyly-group],.bookmode .down{display:none!important}
-  .bookmode .window{opacity:.45}
-  .bookmode .leaf{position:fixed;top:calc(18px + env(safe-area-inset-top));height:calc(100dvh - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom));left:50%;width:min(92vw,680px);margin:0 0 0 max(-46vw,-340px);padding:42px clamp(26px,6vw,70px) 52px clamp(30px,6vw,74px);overflow:hidden auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;display:none;border-radius:3px 7px 7px 3px;will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-  .bookmode .leaf::-webkit-scrollbar{display:none}
-  /* stacked page edges on both sides = "there are more pages" */
-  .bookmode .leaf.pg-on,.bookmode .leaf.pg-below{box-shadow:7px 0 0 -1px #dccba1,13px 0 0 -3px #cfbd90,19px 0 0 -5px #c2af80,25px 0 0 -7px #b6a373,-7px 0 0 -1px #dccba1,-13px 0 0 -3px #cfbd90,-19px 0 0 -5px #c2af80,-25px 0 0 -7px #b6a373,0 14px 34px rgba(8,4,1,.46),0 34px 60px -14px rgba(8,4,1,.5)}
-  .bookmode .leaf.pg-on{display:block;z-index:3}
-  .bookmode .leaf.pg-below{display:block;z-index:1}
-  .bookmode .leaf.pg-move{display:block;z-index:8;transform-origin:left center;transform:rotateY(var(--t,0deg))}
-  .bookmode .leaf.pg-anim{transition:transform .5s cubic-bezier(.33,.06,.2,1)}
-  .bookmode .leaf.pg-move::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,rgba(8,4,2,.5),rgba(8,4,2,0) 46%);opacity:var(--s,0)}
-  @media (prefers-reduced-motion:reduce){.bookmode .leaf.pg-anim{transition:none}}
+  /* in book mode, nothing of the normal page shows except the book and the toggle */
+  .fbookon{overflow:hidden}
+  .fbookon body{overflow:hidden}
+  html.fbookon body > *:not(.fbook):not(.read-toggle){display:none!important}
 
-  /* grab handles at the page edges */
-  .pg-grab-l,.pg-grab-r,.pg-hint,.pg-count{display:none}
-  .bookmode .pg-grab-l,.bookmode .pg-grab-r{position:fixed;top:0;bottom:0;width:15%;max-width:120px;z-index:6;border:0;padding:0;background:transparent;cursor:grab;-webkit-tap-highlight-color:transparent;touch-action:pan-y}
-  .bookmode .pg-grab-l{left:0}.bookmode .pg-grab-r{right:0}
-  .bookmode .pg-grab-l:disabled,.bookmode .pg-grab-r:disabled{cursor:default}
-  .bookmode .pg-hint{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;display:block;color:#f2e6cd;font:500 12.5px/1 var(--body);text-align:center;background:rgba(26,15,9,.74);padding:8px 16px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(226,192,120,.3);opacity:0;transition:opacity .5s;pointer-events:none}
-  .bookmode .pg-hint.on{opacity:.95}
-  .bookmode .pg-count{position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));z-index:70;display:block;color:#e9d7a6;font:600 12.5px/1 var(--body);letter-spacing:.06em;opacity:.72;background:rgba(26,15,9,.5);padding:5px 12px;border-radius:999px}
+  .fbook{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(18px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));background:radial-gradient(120% 90% at 50% 0,#3a2016,#20110b 70%,#160b06);color:#f3e7ce;overflow:hidden}
+  .fbookon .fbook{display:flex}
+  .fbook-stage{position:relative;flex:0 1 auto}
+  /* the StPageFlip root */
+  .fbook .stf__parent{margin:0 auto}
+  .fbook .stf__wrapper{overflow:visible}
 
-  /* settled, self-contained pages (no scroll physics, nothing bleeding past the page) */
-  .bookmode .leaf>.line,.bookmode .leaf .head .line,.bookmode .leaf .thing.lay,.bookmode .leaf .thing.aside{display:none!important}
-  .bookmode .piece+.piece{display:none}.bookmode .piece{clip-path:none!important;opacity:1!important;transform:none!important}
-  .bookmode .card{position:relative!important;inset:auto!important;transform:none!important;opacity:1!important;height:auto!important;margin:0 0 14px!important}
-  .bookmode .leaf .show{opacity:1!important;translate:none!important}
-  .bookmode .leaf .drop{opacity:1!important;scale:1!important;translate:none!important}
-  .bookmode .leaf .name{overflow-wrap:anywhere;clip-path:none!important}
-  .bookmode .string{overflow-x:auto;margin-left:0;margin-right:0}
+  /* each page: warm paper, the leaf flows and scrolls inside it */
+  .fbook .fpage{background:var(--paper,#ece1cd);color:var(--ink,#3a2a1a);box-shadow:inset 0 0 0 1px rgba(120,86,42,.14);overflow:hidden}
+  .fbook .fpage .fp-scroll{position:absolute;inset:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:34px clamp(20px,5%,54px) 40px;container-type:inline-size}
+  /* big headings scale to the page width (container query) so nothing is clipped */
+  .fbook .fpage .hb{font-size:13cqw!important;line-height:1.03!important;white-space:normal!important;overflow-wrap:anywhere}
+  .fbook .fpage .name{font-size:21cqw!important;line-height:.95!important;white-space:normal!important;overflow-wrap:anywhere}
+  .fbook .fpage .big{font-size:11cqw!important;white-space:normal!important}
+  .fbook .fpage .chapter{font-size:4.4cqw!important}
+  .fbook .fpage .fp-scroll::-webkit-scrollbar{width:7px}
+  .fbook .fpage .fp-scroll::-webkit-scrollbar-thumb{background:rgba(120,86,42,.3);border-radius:4px}
+  /* paper shading + the page gets a soft curve into the spine */
+  .fbook .fpage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(60,40,20,.14),transparent 10%,transparent 90%,rgba(60,40,20,.1))}
+  .fbook .fpage.--left::after{background:linear-gradient(90deg,transparent 0,transparent 86%,rgba(50,32,14,.2))}
+  .fbook .fpage.--right::after{background:linear-gradient(90deg,rgba(50,32,14,.2),transparent 14%)}
+
+  /* the leaf, cloned into a page: flow normally, reveal everything, nothing bleeding off the page */
+  .fbook .fpage .leaf{position:static!important;inset:auto!important;left:auto!important;top:auto!important;width:100%!important;max-width:100%!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;opacity:1!important;display:block!important;filter:none!important}
+  .fbook .fpage .leaf>.line,.fbook .fpage .leaf .head .line,.fbook .fpage .leaf .thing.lay,.fbook .fpage .leaf .thing.aside,.fbook .fpage .down,.fbook .fpage .setup,.fbook .fpage [data-storyly-group],.fbook .fpage .ring{display:none!important}
+  .fbook .fpage .show,.fbook .fpage .drop{opacity:1!important;transform:none!important;translate:none!important;scale:none!important;filter:none!important}
+  .fbook .fpage .piece{clip-path:none!important;opacity:1!important;transform:none!important}
+  .fbook .fpage .card{position:relative!important;inset:auto!important;transform:none!important;opacity:1!important;height:auto!important;margin:0 0 14px!important}
+  .fbook .fpage .name{overflow-wrap:anywhere}
+  /* content that normally reveals/stacks on scroll: in the book it all shows and flows down the page */
+  .fbook .fpage .entry .word{opacity:1!important;animation:none!important}
+  .fbook .fpage .album{display:block!important}
+  .fbook .fpage .stack{display:none!important}
+  .fbook .fpage .plate{position:relative!important;grid-area:auto!important;inset:auto!important;transform:none!important;opacity:1!important;margin:0 auto 20px!important}
+  .fbook .fpage .string{position:relative!important;height:auto!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:20px!important;overflow:visible!important;margin:0!important}
+  .fbook .fpage .hang{position:relative!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:0 auto!important}
+  .fbook .fpage .slip{opacity:1!important;transform:none!important;position:relative!important;inset:auto!important}
+  .fbook .fpage .moment{opacity:1!important;transform:none!important}
+  .fbook .fpage .promises li{opacity:1!important;transform:none!important}
+  .fbook .fpage .deck{position:relative!important;height:auto!important}
+  /* the sealed letter: show the written note (no envelope to open in the book) */
+  .fbook .fpage .note{display:block!important;animation:none!important;transform:none!important;rotate:0deg!important;margin:0 auto!important}
+  /* the pocket's hidden photo: just show it in place */
+  .fbook .fpage .secret{position:relative!important;left:auto!important;top:auto!important;transform:none!important;clip-path:none!important;margin:0 auto!important}
+  .fbook .fpage .pocket-wrap{height:auto!important;min-height:0!important}
+  .fbook .fpage .film :is(img,video){max-height:none!important}
+
+  /* controls under the book */
+  .fbook-bar{display:flex;align-items:center;justify-content:center;gap:18px;z-index:5}
+  .fbook-arrow{width:46px;height:46px;border-radius:999px;border:1px solid rgba(226,192,120,.5);background:rgba(34,21,14,.7);color:#f3e7ce;font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center}
+  .fbook-arrow:disabled{opacity:.25;cursor:default}
+  .fbook-count{min-width:62px;text-align:center;font:600 13px/1 var(--body);letter-spacing:.05em;color:#e9d7a6;opacity:.85}
+  .fbook-hint{position:absolute;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;font:500 12.5px/1 var(--body);color:#f2e6cd;background:rgba(26,15,9,.74);padding:8px 16px;border-radius:999px;opacity:0;transition:opacity .5s;pointer-events:none}
+  .fbook-hint.on{opacity:.95}
+  @media (prefers-reduced-motion:reduce){.fbook-hint{display:none}}
 </style>
 <script>
 (function () {
   var d = document, root = d.documentElement;
+  var LIB = "/diary/page-flip-2.0.7.module.js";
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var leaves = [].slice.call(d.querySelectorAll(".leaf"));
+  var leaves = [].slice.call(d.querySelectorAll("body > .leaf"));
   if (leaves.length < 2) return;
-  var idx = 0, on = false, anim = false;
-  var MAX = 172;
 
-  function reveal(leaf) {
-    [].slice.call(leaf.querySelectorAll(".show,.drop,.line")).forEach(function (el) { el.classList.add("in"); });
-    leaf.classList.add("in");
-  }
-  function clearAll() { leaves.forEach(function (l) { l.classList.remove("pg-on", "pg-below", "pg-move", "pg-anim"); l.style.removeProperty("--t"); l.style.removeProperty("--s"); }); }
-  function place() {
-    clearAll();
-    leaves[idx].classList.add("pg-on");
-    reveal(leaves[idx]);
-    try { leaves[idx].scrollTop = 0; } catch (e) {}
-    if (grabL) grabL.disabled = idx === 0;
-    if (grabR) grabR.disabled = idx === leaves.length - 1;
-    if (count) count.textContent = (idx + 1) + " / " + leaves.length;
-  }
-  function pageW() { return leaves[idx].getBoundingClientRect().width || 1; }
+  var on = false, pf = null, fbook = null, countEl = null, prevBtn = null, nextBtn = null, startAt = 0, building = false;
 
-  // Animate a page from its current angle to a target, then settle on a new index (or just clean up)
-  function settle(movePage, toDeg, newIdx) {
-    anim = true;
-    movePage.classList.add("pg-anim");
-    requestAnimationFrame(function () {
-      movePage.style.setProperty("--t", toDeg + "deg");
-      movePage.style.setProperty("--s", Math.min(1, Math.abs(toDeg) / 120).toFixed(2));
-    });
-    var done = function () {
-      movePage.removeEventListener("transitionend", done);
-      if (newIdx != null) idx = newIdx;
-      place();
-      anim = false;
-    };
-    movePage.addEventListener("transitionend", done);
-    setTimeout(function () { if (anim) done(); }, 620);
-  }
-
-  // A full turn without dragging (tap / arrow)
-  function turn(dir) {
-    if (anim || on === false) return;
-    var to = idx + dir;
-    if (to < 0 || to >= leaves.length) return;
-    if (reduce) { idx = to; place(); return; }
-    if (dir > 0) {
-      var cur = leaves[idx], nxt = leaves[to];
-      reveal(nxt); nxt.classList.add("pg-below"); cur.classList.add("pg-move");
-      if (window.storylyRustle) window.storylyRustle();
-      settle(cur, -MAX, to);
-    } else {
-      var cur2 = leaves[idx], prv = leaves[to];
-      reveal(prv); cur2.classList.add("pg-below"); prv.classList.add("pg-move");
-      prv.style.setProperty("--t", -MAX + "deg"); prv.style.setProperty("--s", "1");
-      if (window.storylyRustle) window.storylyRustle();
-      void prv.offsetWidth;
-      settle(prv, 0, to);
-    }
-  }
-
-  // ----- Grab and lift: the page follows the pointer -----
-  var drag = null; // { dir, startX, cur, below, w }
-  function startDrag(dir, e) {
-    if (anim) return;
-    var to = idx + dir;
-    if (to < 0 || to >= leaves.length) return;
-    var w = pageW();
-    var cur, below;
-    if (dir > 0) { cur = leaves[idx]; below = leaves[to]; reveal(below); below.classList.add("pg-below"); cur.classList.add("pg-move"); cur.style.setProperty("--t", "0deg"); }
-    else { cur = leaves[to]; below = leaves[idx]; reveal(cur); below.classList.add("pg-below"); cur.classList.add("pg-move"); cur.style.setProperty("--t", -MAX + "deg"); }
-    drag = { dir: dir, startX: e.clientX, cur: cur, below: below, w: w, to: to, moved: false };
-    try { (dir > 0 ? grabR : grabL).setPointerCapture(e.pointerId); } catch (_) {}
-  }
-  // p = how far the moving page is turned away: 0 = lying flat (front showing), 1 = fully turned away
-  function moveDrag(e) {
-    if (!drag) return;
-    var dx = e.clientX - drag.startX;
-    var p;
-    if (drag.dir > 0) p = -dx / drag.w;        // next: start flat (p=0), drag left to turn away
-    else p = 1 - dx / drag.w;                   // prev: start turned away (p=1), drag right to bring it flat
-    p = Math.max(0, Math.min(1, p));
-    if (Math.abs(dx) > 4) drag.moved = true;
-    drag.cur.style.setProperty("--t", -p * MAX + "deg");
-    drag.cur.style.setProperty("--s", p.toFixed(2));
-    drag.p = p;
-  }
-  function endDrag() {
-    if (!drag) return;
-    var dg = drag; drag = null;
-    if (!dg.moved) { // a tap on the edge = a full turn
-      dg.cur.classList.remove("pg-move"); dg.below.classList.remove("pg-below");
-      turn(dg.dir);
-      return;
-    }
-    if (window.storylyRustle) window.storylyRustle();
-    if (dg.dir > 0) {
-      // let go past a third turned -> finish to the next page, else fall back flat
-      if (dg.p > 0.33) settle(dg.cur, -MAX, dg.to); else settle(dg.cur, 0, null);
-    } else {
-      // brought it most of the way back -> land on the previous page, else fold away again
-      if (dg.p < 0.67) settle(dg.cur, 0, dg.to); else settle(dg.cur, -MAX, null);
-    }
-  }
-
-  // Controls
+  // the toggle button
   var toggle = d.createElement("button");
   toggle.type = "button"; toggle.className = "read-toggle"; toggle.setAttribute("aria-label", "Padhne ka tareeka badlein");
   toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-2-1.4-4.5-1.8-7-1.3v13c2.5-.5 5-.1 7 1.3 2-1.4 4.5-1.8 7-1.3v-13c-2.5-.5-5-.1-7 1.3zM12 5v13"/></svg><span class="ln-flip">Palat ke padhiye</span><span class="ln-scroll">Scroll</span>';
-  var grabL = d.createElement("button"); grabL.type = "button"; grabL.className = "pg-grab-l"; grabL.setAttribute("aria-label", "Pichhla panna");
-  var grabR = d.createElement("button"); grabR.type = "button"; grabR.className = "pg-grab-r"; grabR.setAttribute("aria-label", "Agla panna");
-  var hint = d.createElement("div"); hint.className = "pg-hint"; hint.textContent = "Panna pakad kar palatiye";
-  var count = d.createElement("div"); count.className = "pg-count";
-  d.body.appendChild(toggle); d.body.appendChild(grabL); d.body.appendChild(grabR); d.body.appendChild(hint); d.body.appendChild(count);
+  d.body.appendChild(toggle);
+  toggle.addEventListener("click", function () { on ? leave() : enter(); });
 
-  grabR.addEventListener("pointerdown", function (e) { e.preventDefault(); startDrag(1, e); });
-  grabL.addEventListener("pointerdown", function (e) { e.preventDefault(); startDrag(-1, e); });
-  addEventListener("pointermove", moveDrag, { passive: true });
-  addEventListener("pointerup", endDrag);
-  addEventListener("pointercancel", endDrag);
+  function reveal(el) {
+    [].slice.call(el.querySelectorAll(".show,.drop")).forEach(function (n) { n.classList.add("in"); });
+    el.classList.add("in");
+  }
+
+  // build one flip page from a leaf (a clone, so the live page keeps its widgets)
+  function makePage(leaf) {
+    var page = d.createElement("div");
+    page.className = "fpage";
+    var scroll = d.createElement("div");
+    scroll.className = "fp-scroll";
+    var clone = leaf.cloneNode(true);
+    clone.removeAttribute("id");
+    // dead interactive bits in the reading clone: drop buttons/forms that need live scripts
+    [].slice.call(clone.querySelectorAll(".js-only,.js-only-row,.js-only-block,.row,form.reply,.pocket,.envelope,.mic-note,.seal-hint")).forEach(function (n) { n.remove(); });
+    reveal(clone);
+    scroll.appendChild(clone);
+    page.appendChild(scroll);
+    return page;
+  }
+
+  function sizeOf() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var cols = vw >= 820 ? 2 : 1;                  // an open two-page spread on wider screens
+    var ratio = 1.4;                              // a portrait page (h/w)
+    var h = Math.min(vh - 140, 980);
+    var w = Math.round(h / ratio);
+    var availW = (cols === 2 ? vw - 56 : vw - 20);
+    if (w * cols > availW) { w = Math.floor(availW / cols); h = Math.round(w * ratio); }
+    if (h > vh - 140) { h = vh - 140; w = Math.round(h / ratio); }
+    return { w: Math.max(200, w), h: Math.max(280, h), cols: cols };
+  }
+
+  function refreshControls() {
+    if (!pf) return;
+    var i = pf.getCurrentPageIndex(), n = pf.getPageCount();
+    if (countEl) countEl.textContent = (Math.min(i + 1, n)) + " / " + n;
+    if (prevBtn) prevBtn.disabled = i <= 0;
+    if (nextBtn) nextBtn.disabled = i >= n - 1;
+  }
 
   function enter() {
+    if (building || on) return;
+    building = true;
+    // which page to open on: the one nearest the middle of the screen now
     var mid = scrollY + innerHeight / 2, best = 0, bestD = 1e9;
-    leaves.forEach(function (l, n) { var r = l.offsetTop + l.offsetHeight / 2, dd = Math.abs(r - mid); if (dd < bestD) { bestD = dd; best = n; } });
-    idx = best; on = true; root.classList.add("bookmode"); place();
-    hint.classList.add("on"); setTimeout(function () { hint.classList.remove("on"); }, 3800);
+    leaves.forEach(function (l, k) { var c = l.offsetTop + l.offsetHeight / 2, dd = Math.abs(c - mid); if (dd < bestD) { bestD = dd; best = k; } });
+    startAt = best;
+
+    import(LIB).then(function (mod) {
+      var PageFlip = mod.PageFlip;
+
+      fbook = d.createElement("div");
+      fbook.className = "fbook";
+      var stage = d.createElement("div");
+      stage.className = "fbook-stage";
+      var mount = d.createElement("div");
+      stage.appendChild(mount);
+      fbook.appendChild(stage);
+
+      var bar = d.createElement("div");
+      bar.className = "fbook-bar";
+      prevBtn = d.createElement("button"); prevBtn.type = "button"; prevBtn.className = "fbook-arrow"; prevBtn.setAttribute("aria-label", "Pichhla panna"); prevBtn.innerHTML = "&#8249;";
+      countEl = d.createElement("div"); countEl.className = "fbook-count";
+      nextBtn = d.createElement("button"); nextBtn.type = "button"; nextBtn.className = "fbook-arrow"; nextBtn.setAttribute("aria-label", "Agla panna"); nextBtn.innerHTML = "&#8250;";
+      bar.appendChild(prevBtn); bar.appendChild(countEl); bar.appendChild(nextBtn);
+      fbook.appendChild(bar);
+
+      var hint = d.createElement("div"); hint.className = "fbook-hint"; hint.textContent = "Kona pakad kar palatiye";
+      fbook.appendChild(hint);
+
+      d.body.appendChild(fbook);
+      root.classList.add("fbookon");
+
+      // build the pages
+      var pages = leaves.map(makePage);
+      pages.forEach(function (p) { mount.appendChild(p); });
+
+      var sz = sizeOf();
+      mount.style.width = (sz.w * sz.cols) + "px";
+      mount.style.height = sz.h + "px";
+      mount.style.margin = "0 auto";
+      pf = new PageFlip(mount, {
+        width: sz.w, height: sz.h, size: "fixed",
+        drawShadow: true, maxShadowOpacity: reduce ? 0 : 0.5,
+        flippingTime: reduce ? 0 : 820,
+        usePortrait: true, startPage: startAt,
+        autoSize: false, showCover: false,
+        mobileScrollSupport: true, clickEventForward: true,
+        useMouseEvents: true, swipeDistance: 24, showPageCorners: true, disableFlipByClick: true
+      });
+      pf.loadFromHTML(mount.querySelectorAll(".fpage"));
+      try { pf.turnToPage(startAt); } catch (e) {}
+      markSides();
+      refreshControls();
+      building = false;
+
+      pf.on("flip", function () { markSides(); refreshControls(); if (window.storylyRustle) window.storylyRustle(); });
+      pf.on("changeState", function (e) { if (e.data === "flipping" && window.storylyRustle) window.storylyRustle(); });
+
+      prevBtn.addEventListener("click", function () { try { pf.flipPrev(); } catch (e) {} });
+      nextBtn.addEventListener("click", function () { try { pf.flipNext(); } catch (e) {} });
+
+      hint.classList.add("on"); setTimeout(function () { hint.classList.remove("on"); }, 3600);
+      on = true;
+    }).catch(function () { building = false; root.classList.remove("fbookon"); if (fbook) { fbook.remove(); fbook = null; } });
   }
+
+  // left / right page shading of the open spread
+  function markSides() {
+    if (!fbook) return;
+    [].slice.call(fbook.querySelectorAll(".fpage")).forEach(function (p) { p.classList.remove("--left", "--right"); });
+    var ps = fbook.querySelectorAll(".stf__item");
+    // StPageFlip marks the two visible pages; shade by their position
+    [].slice.call(ps).forEach(function (it) {
+      var pg = it.querySelector(".fpage"); if (!pg) return;
+      var dens = it.getBoundingClientRect();
+      pg.classList.add(dens.left + dens.width / 2 < window.innerWidth / 2 ? "--left" : "--right");
+    });
+  }
+
   function leave() {
-    on = false; root.classList.remove("bookmode"); clearAll();
-    try { leaves[idx].scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); } catch (e) {}
+    on = false;
+    root.classList.remove("fbookon");
+    try { if (pf) pf.destroy(); } catch (e) {}
+    pf = null;
+    if (fbook) { fbook.remove(); fbook = null; }
+    try { leaves[startAt].scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); } catch (e) {}
   }
-  toggle.addEventListener("click", function () { on ? leave() : enter(); });
+
+  addEventListener("resize", function () {
+    if (!on || !pf || !fbook) return;
+    var sz = sizeOf();
+    var mount = fbook.querySelector(".fbook-stage > div");
+    if (mount) { mount.style.width = (sz.w * sz.cols) + "px"; mount.style.height = sz.h + "px"; }
+    try { pf.update({ width: sz.w, height: sz.h, size: "fixed" }); } catch (e) {}
+    markSides();
+  });
+
   d.addEventListener("keydown", function (e) {
-    if (!on) return;
-    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); turn(1); }
-    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); turn(-1); }
+    if (!on || !pf) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); try { pf.flipNext(); } catch (x) {} }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); try { pf.flipPrev(); } catch (x) {} }
     else if (e.key === "Escape") { leave(); }
   });
 })();
