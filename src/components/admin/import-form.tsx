@@ -210,8 +210,8 @@ export function ImportForm({ aiEnabled, starters }: { aiEnabled: boolean; starte
             <AlertTriangle size={18} className="text-amber-600" aria-hidden /> Created with notes
           </p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-zinc-600">
-            {result.warnings.map((w) => (
-              <li key={w}>{w}</li>
+            {result.warnings.map((w, i) => (
+              <li key={i}>{w}</li>
             ))}
           </ul>
           <Button className="mt-5" onClick={() => router.push(`/editor/${result.id}?new=1`)}>

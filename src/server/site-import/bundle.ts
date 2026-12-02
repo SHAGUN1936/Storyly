@@ -74,6 +74,12 @@ export function createAssetUploader(files: SiteFiles, warnings: string[]) {
     if (cache.has(filePath)) return cache.get(filePath) || null;
     const bytes = files.get(filePath);
     if (!bytes) {
+      // A root-absolute path like /diary/… is served by the app itself, not part of this upload. Leave the
+      // reference untouched (returning null keeps the original attribute) and don't report it as missing.
+      if (filePath.startsWith("/")) {
+        cache.set(filePath, "");
+        return null;
+      }
       warnings.push(`Missing file: ${filePath}`);
       return null;
     }
