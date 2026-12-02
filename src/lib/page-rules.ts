@@ -55,6 +55,42 @@ export function nameSlug(name: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+/** How long the end of a share link can be, when the owner or an admin chooses it. */
+export const LINK_MIN = 3;
+export const LINK_MAX = 50;
+
+/** What someone typed for the end of their link, as it will be saved: "Riya's Birthday!" -> "riyas-birthday". */
+export function cleanLink(text: string) {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, LINK_MAX)
+    .replace(/-+$/, "");
+}
+
+/** What is wrong with a chosen link end (already cleaned), or null when it is fine. */
+export function linkProblem(link: string) {
+  if (link.length < LINK_MIN) return `Use at least ${LINK_MIN} letters or numbers.`;
+  return null;
+}
+
+/** The QR card the owner saved: which picture is behind the code, its colour, and the two lines of text. */
+export type QrDesign = { picture: string; ink: string; title: string; caption: string };
+export const QR_TEXT_MAX = 40;
+
+/** A saved QR design cleaned to safe values (any shape in, a valid QrDesign out). */
+export function cleanQrDesign(raw: unknown): QrDesign {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, QR_TEXT_MAX) : "");
+  const picture = typeof r.picture === "string" && /^https:\/\/\S+$/i.test(r.picture) ? r.picture : "";
+  const ink = typeof r.ink === "string" && /^#[0-9a-f]{6}$/i.test(r.ink) ? r.ink.toLowerCase() : "";
+  return { picture, ink, title: text(r.title), caption: text(r.caption) };
+}
+
 /** "5 December 2026" -> "2026-12-05" (what formatEventDate makes), or "" when it isn't such a date. */
 export function readFormattedDate(text: string) {
   const date = new Date(`${text.trim()} UTC`);

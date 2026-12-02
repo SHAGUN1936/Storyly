@@ -136,11 +136,28 @@ model Page {
   wishEmail      String?
   /// When recent wishes were sent (limits how many a page can email per hour).
   wishTimes      DateTime[]
+  /// The QR card the owner saved (chosen picture, colour, two lines of text). Private, like wishEmail: not in customizations.
+  qr             Json?
+  /// Links the page had before its owner or an admin changed it. They lead to the current link.
+  oldLinks       SlugRedirect[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime?      @updatedAt
 
   @@index([userId, createdAt])
   @@map("generatedvideos")
+}
+
+/// An old share link of a page, so QR codes printed before the link changed still open it. See changeShareSlug().
+model SlugRedirect {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  /// The old end of the link (/for/<slug>). No page and no other old link can use it.
+  slug      String   @unique
+  pageId    String   @db.ObjectId
+  page      Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([pageId])
+  @@map("slugredirects")
 }
 
 /// The part of a song chosen for a page, as an MP3. Played from /api/songs/<id>. See src/server/songs.ts.

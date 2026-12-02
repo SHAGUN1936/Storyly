@@ -28,7 +28,11 @@ export const PERSONAL_FIELDS: Record<string, Record<string, Protection>> = {
     thumbnailUrl: "random",
     // Everything written on the page
     customizations: "json",
+    // The saved QR card: a chosen picture and the recipient's name in its text
+    qr: "json",
   },
+  // An old share link: contains the recipient's name, like Page.shareSlug
+  SlugRedirect: { slug: "lookup" },
   Song: { data: "bytes" },
   Feedback: { name: "random", email: "random", title: "random", message: "random", context: "random" },
 };

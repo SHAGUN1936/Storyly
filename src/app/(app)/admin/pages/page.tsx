@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { sharePath } from "@/config/site";
 import { deleteAnyPage } from "@/app/(app)/admin/_actions/people";
+import { AdminShareButton } from "@/components/admin/admin-share-button";
 import { AdminHeader } from "@/components/admin/admin-ui";
 import { EmptyState } from "@/components/app/empty-state";
 import { SubmitButton } from "@/components/ui/action-form";
@@ -68,6 +69,9 @@ export default async function AdminPagesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
+                        {p.status === "completed" && p.shareSlug && (
+                          <AdminShareButton page={{ id: p.id, title: String(meta.templateName || "Untitled page") }} />
+                        )}
                         {p.status === "completed" && p.shareSlug && (
                           <Link
                             href={sharePath(p.shareSlug)}

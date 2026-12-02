@@ -62,20 +62,44 @@ function makeCode(url: string) {
   return QRCode.create(url, { errorCorrectionLevel: "H" });
 }
 
+/** Card options people can choose. Empty text hides that line. */
+export type QrLook = {
+  /** A dark colour like "#1e3a8a"; leave out to take it from the picture. */
+  ink?: string;
+  /** The big line. Leave out for "For <name>". */
+  title?: string;
+  /** The small line. Leave out for "Scan to open". */
+  caption?: string;
+};
+
+const fromHex = (hex: string): Colour => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Colour;
+
 /** Draws the code and returns it as a PNG data address. Fails if the picture can't be used. */
-export async function drawPictureQr({ url, picture: src, name }: { url: string; picture: string; name: string }) {
+export async function drawPictureQr({
+  url,
+  picture: src,
+  name,
+  look = {},
+}: {
+  url: string;
+  picture: string;
+  name: string;
+  look?: QrLook;
+}) {
   const picture = await loadPicture(src);
   const { modules } = makeCode(url);
   const count = modules.size;
   const side = count * CELL;
   const edge = BORDER * CELL;
   const width = side + edge * 2;
+  const title = (look.title ?? (name ? `For ${name}` : "")).trim();
+  const caption = (look.caption ?? "Scan to open").trim();
   const canvas = document.createElement("canvas");
   canvas.width = width;
-  canvas.height = width + (name ? 190 : 90);
+  canvas.height = width + (title ? 100 : 0) + (caption ? 90 : 0);
   const c = canvas.getContext("2d");
   if (!c) throw new Error("This browser can't draw the QR code.");
-  const ink = inkFrom(picture);
+  const ink = look.ink && /^#[0-9a-f]{6}$/i.test(look.ink) ? fromHex(look.ink) : inkFrom(picture);
 
   c.fillStyle = PAPER;
   c.fillRect(0, 0, canvas.width, canvas.height);
@@ -159,19 +183,20 @@ export async function drawPictureQr({ url, picture: src, name }: { url: string; 
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillStyle = css(ink);
-  const label = side + edge + (name ? 40 : 10);
-  if (name) {
-    const text = `For ${name}`;
+  const below = side + edge; // just under the code's clear border
+  if (title) {
     let size = 76;
     do {
       size -= 4;
       c.font = `italic 600 ${size}px Georgia, "Nirmala UI", "Noto Serif Devanagari", serif`;
-    } while (size > 34 && c.measureText(text).width > side);
-    c.fillText(text, side / 2, label - 20, side);
+    } while (size > 34 && c.measureText(title).width > side);
+    c.fillText(title, side / 2, below + (caption ? 20 : 40), side);
   }
-  c.font = "500 27px Inter, system-ui, sans-serif";
-  c.globalAlpha = 0.72;
-  c.fillText("Scan to open", side / 2, label + (name ? 50 : 10));
+  if (caption) {
+    c.font = "500 27px Inter, system-ui, sans-serif";
+    c.globalAlpha = 0.72;
+    c.fillText(caption, side / 2, below + (title ? 90 : 30), side);
+  }
 
   return canvas.toDataURL("image/png");
 }

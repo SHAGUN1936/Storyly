@@ -2669,7 +2669,7 @@ ${SCENE_CSS}
           c.fillRect(rnd(-60, w), rnd(0, h), rnd(60, 340), rnd(1, 4));
         }
       }, [2, 1]);
-      var cream = new T.MeshPhysicalMaterial({ color: look.cream, roughness: 0.58, bumpMap: strokes, bumpScale: 1.6, sheen: 0.5, sheenRoughness: 0.5, sheenColor: 0xfff3e0 });
+      var cream = new T.MeshPhysicalMaterial({ color: look.cream, roughness: 0.58, bumpMap: strokes, bumpScale: 1.6, sheen: 0.6, sheenRoughness: 0.5, sheenColor: 0xfff3e0, clearcoat: 0.18, clearcoatRoughness: 0.45 });
       var glaze = new T.MeshPhysicalMaterial({ color: look.glaze, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12 });
       var piping = new T.MeshPhysicalMaterial({ color: look.piping, roughness: 0.5, sheen: 0.4, sheenColor: 0xffffff });
       var plate = new T.MeshPhysicalMaterial({ color: 0xd9a3b5, roughness: 0.22, clearcoat: 1 });
@@ -2790,22 +2790,34 @@ ${SCENE_CSS}
       }
       flameTexture.colorSpace = T.SRGBColorSpace;
       var glowTexture = soft("rgba(255,205,140,.7)", "rgba(255,205,140,0)"), smokeTexture = soft("rgba(190,170,200,.5)", "rgba(190,170,200,0)");
-      glowTexture.colorSpace = smokeTexture.colorSpace = T.SRGBColorSpace;
+      // The hot core inside the flame, added on top of it so the middle burns bright
+      var coreTexture = soft("rgba(255,244,210,.95)", "rgba(255,210,150,0)");
+      glowTexture.colorSpace = smokeTexture.colorSpace = coreTexture.colorSpace = T.SRGBColorSpace;
       function sprite(map, blending) { return new T.Sprite(new T.SpriteMaterial({ map: map, blending: blending || T.NormalBlending, transparent: true, depthWrite: false })); }
 
-      var tall = 1.05, sticks = candles.map(function (button, k) {
+      var tall = 1.05;
+      // A real candle isn't a plain tube: the sides taper a touch and the top has melted into a raised
+      // rim with a shallow well around the wick. A lathe of this outline gives that in one piece.
+      var candleGeo = new T.LatheGeometry(
+        [V(0.001, 0), V(0.084, 0.01), V(0.079, 0.14), V(0.075, tall - 0.14), V(0.08, tall - 0.08),
+         V(0.09, tall - 0.035), V(0.088, tall - 0.012), V(0.052, tall - 0.004), V(0.03, tall - 0.05), V(0.001, tall - 0.028)],
+        28,
+      );
+      var sticks = candles.map(function (button, k) {
         var n = candles.length, angle = n === 1 ? 0 : (k / n) * Math.PI * 2 + (n % 2 ? Math.PI : Math.PI / n), radius = n === 1 ? 0 : 0.62;
         var g = new T.Group();
         g.position.set(Math.sin(angle) * radius, top - 0.04, Math.cos(angle) * radius);
-        add3(new T.CylinderGeometry(0.075, 0.075, tall, 24), wax, g).position.y = tall / 2;
-        add3(new T.CylinderGeometry(0.011, 0.011, 0.13, 8), wickMat, g).position.y = tall + 0.05;
-        var glow = sprite(glowTexture), flame = sprite(flameTexture), light = new T.PointLight(0xffa64d, 0, 5, 1.8);
-        flame.center.set(0.5, 0.12);
-        flame.position.y = tall + 0.06; glow.position.y = tall + 0.3; light.position.y = tall + 0.35;
+        add3(candleGeo, wax, g);
+        // The wick rises from the melted well, its burnt tip darkened by the flame
+        add3(new T.CylinderGeometry(0.012, 0.014, 0.12, 8), wickMat, g).position.y = tall + 0.01;
+        var glow = sprite(glowTexture), flame = sprite(flameTexture), core = sprite(coreTexture, T.AdditiveBlending);
+        var light = new T.PointLight(0xffa64d, 0, 5, 1.8);
+        flame.center.set(0.5, 0.12); core.center.set(0.5, 0.1);
+        flame.position.y = tall + 0.05; core.position.y = tall + 0.05; glow.position.y = tall + 0.3; light.position.y = tall + 0.35;
         var smoke = [0, 1, 2, 3].map(function () { var s = sprite(smokeTexture); s.visible = false; g.add(s); return s; });
-        g.add(glow, flame, light);
+        g.add(glow, flame, core, light);
         world.add(g);
-        return { button: button, group: g, flame: flame, glow: glow, light: light, smoke: smoke, lit: 1, outAt: 0, phase: rnd(0, 9) };
+        return { button: button, group: g, flame: flame, core: core, glow: glow, light: light, smoke: smoke, lit: 1, outAt: 0, phase: rnd(0, 9) };
       });
 
       // Drag sideways to turn the cake
@@ -2835,11 +2847,22 @@ ${SCENE_CSS}
           if (!out) s.outAt = 0;
           s.lit += ((out ? 0 : 1) - s.lit) * Math.min(1, step * 12);
           var flick = reduce ? 1 : 1 + Math.sin(time * 9 + s.phase) * 0.06 + Math.sin(time * 23 + s.phase * 2) * 0.04;
+          // A real flame dances sideways and bobs, not only grows and shrinks
+          var sway = reduce ? 0 : Math.sin(time * 6 + s.phase) * 0.016 + Math.sin(time * 13 + s.phase * 2) * 0.008;
+          var bob = reduce ? 0 : Math.sin(time * 7 + s.phase) * 0.012;
           s.flame.visible = s.lit > 0.03;
+          s.flame.position.set(sway, tall + 0.05 + bob, 0);
           s.flame.scale.set(0.3 * s.lit, 0.62 * s.lit * flick * (1 - bend * 0.35), 1);
-          s.flame.material.rotation = -bend * 0.9 + (reduce ? 0 : Math.sin(time * 5 + s.phase) * 0.04);
+          s.flame.material.rotation = -bend * 0.9 + (reduce ? 0 : Math.sin(time * 5 + s.phase) * 0.04 + sway * 2.5);
+          // The hot core sits inside the flame, smaller and brighter
+          s.core.visible = s.lit > 0.05;
+          s.core.position.set(sway * 0.9, tall + 0.04 + bob, 0);
+          s.core.scale.setScalar((0.16 + 0.03 * flick) * s.lit);
+          s.core.material.opacity = s.lit * (1 - bend * 0.5);
+          s.glow.position.x = sway * 0.6;
           s.glow.scale.setScalar(1.7 * s.lit * flick + 0.001);
           s.glow.material.opacity = s.lit * share;
+          s.light.position.set(sway, tall + 0.35 + bob, 0);
           s.light.intensity = 5.5 * s.lit * flick * share;
           s.smoke.forEach(function (puffOf, k) {
             var age = s.outAt ? (now - s.outAt) / 1000 - k * 0.22 : -1, alive = age > 0 && age < 2.2;

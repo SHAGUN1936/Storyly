@@ -11,6 +11,8 @@ import { db } from "@/lib/db";
 import { isSiteStructure } from "@/lib/site-template";
 import { toId } from "@/lib/utils";
 import {
+  changeShareSlug,
+  savePageQr,
   createSitePage,
   deletePage,
   getShareInfo,
@@ -25,13 +27,39 @@ export async function deleteMyPage(id: string) {
   refreshPages();
 }
 
-/** Share link + QR code image, or an error message the dialog can show. */
+async function requestOrigin() {
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+}
+
+/** Share link + QR code image, or an error message the dialog can show. Admins can share any page. */
 export async function getMyPageShareInfo(id: string) {
   const user = await requireUser();
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   try {
-    return { ok: true as const, ...(await getShareInfo(id, user.id, origin)) };
+    return { ok: true as const, ...(await getShareInfo(id, user, await requestOrigin())) };
+  } catch (err) {
+    return { ok: false as const, message: toFriendlyError(err).message };
+  }
+}
+
+/** Changes the end of a page's share link; the old link keeps leading to the page. Owner or admin. */
+export async function changeMyPageLink(id: string, link: string) {
+  const user = await requireUser();
+  try {
+    await changeShareSlug(id, user, String(link));
+    refreshPages();
+    return { ok: true as const, ...(await getShareInfo(id, user, await requestOrigin())) };
+  } catch (err) {
+    return { ok: false as const, message: toFriendlyError(err).message };
+  }
+}
+
+/** Saves the QR card design (picture, colour, text) so it reopens the same way. Owner or admin. */
+export async function saveMyPageQr(id: string, design: unknown) {
+  const user = await requireUser();
+  try {
+    await savePageQr(id, user, design);
+    return { ok: true as const };
   } catch (err) {
     return { ok: false as const, message: toFriendlyError(err).message };
   }

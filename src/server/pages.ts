@@ -15,7 +15,17 @@ import { db } from "@/lib/db";
 import { renderVideo } from "@/lib/ffmpeg";
 import { isPageFont } from "@/lib/fonts";
 import { HttpError } from "@/lib/http";
-import { canEditPage, cleanName, eventDateProblem, nameProblem, nameSlug, readFormattedDate } from "@/lib/page-rules";
+import {
+  canEditPage,
+  cleanLink,
+  cleanName,
+  cleanQrDesign,
+  eventDateProblem,
+  linkProblem,
+  nameProblem,
+  nameSlug,
+  readFormattedDate,
+} from "@/lib/page-rules";
 import {
   hasWishForm,
   isSiteStructure,
@@ -164,6 +174,80 @@ export async function getSharedPage(slug: string) {
   };
 }
 
+/** Who is asking: the page's owner, or an admin, who can share and change the link of any page. */
+type Actor = { id: string; role: string };
+
+/** The page, when `actor` may share it and change its link. */
+async function sharablePage(id: string, actor: Actor) {
+  const page = toId(id) ? await db.page.findUnique({ where: { id } }) : null;
+  if (!page || (page.userId !== actor.id && actor.role !== "admin")) throw new HttpError(404, "Page not found");
+  return page;
+}
+
+/** Where an old link of a page leads now: the page's current slug, or null. */
+export async function findMovedLink(slug: string) {
+  const old = await db.slugRedirect.findUnique({ where: { slug }, include: { page: { select: { shareSlug: true } } } });
+  return old?.page.shareSlug ?? null;
+}
+
+/** A short suffix added to a chosen link when someone else already has it. */
+const slugSuffix = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 4);
+
+/**
+ * A free link that starts with `base`. If `base` itself is free (or is one of this page's own old links), it is used
+ * as typed; otherwise a few random characters are added until it is free, so the owner never hits a dead end.
+ * Returns the slug and this page's old link that it reclaims, if any.
+ */
+async function freeSlug(base: string, pageId: string) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const slug = attempt === 0 ? base : `${base}-${slugSuffix()}`;
+    const [usedByPage, usedBefore] = await Promise.all([
+      db.page.findUnique({ where: { shareSlug: slug }, select: { id: true } }),
+      db.slugRedirect.findUnique({ where: { slug } }),
+    ]);
+    const takenByOther = (usedByPage && usedByPage.id !== pageId) || (usedBefore && usedBefore.pageId !== pageId);
+    if (!takenByOther) return { slug, reclaim: usedBefore && usedBefore.pageId === pageId ? usedBefore : null };
+  }
+  // Astronomically unlikely to get here; a long random tail is certainly free
+  return { slug: `${base}-${randomSlug()}`, reclaim: null };
+}
+
+/**
+ * Changes the end of a page's share link (/for/<slug>). If the chosen end is already taken, a few unique characters
+ * are added instead of failing. The old link keeps working and leads to the new one, so QR codes that were already
+ * printed still open the page. The final slug is returned (it may differ from what was typed).
+ */
+export async function changeShareSlug(id: string, actor: Actor, typed: string) {
+  const page = await sharablePage(id, actor);
+  const base = cleanLink(typed);
+  const problem = linkProblem(base);
+  if (problem) throw new HttpError(400, problem);
+  if (base === page.shareSlug) return base;
+
+  let { slug, reclaim } = await freeSlug(base, page.id);
+  // The page's unique link is what stops two people taking the same one at the same instant: on that rare clash, try again
+  for (let tries = 0; ; tries++) {
+    try {
+      await db.page.update({ where: { id: page.id }, data: { shareSlug: slug } });
+      break;
+    } catch (err) {
+      if ((err as { code?: string }).code !== "P2002" || tries >= 4) throw err;
+      ({ slug, reclaim } = await freeSlug(base, page.id));
+    }
+  }
+  if (reclaim) await db.slugRedirect.delete({ where: { id: reclaim.id } });
+  if (page.shareSlug) await db.slugRedirect.create({ data: { slug: page.shareSlug, pageId: page.id } });
+  return slug;
+}
+
+/** Saves the QR card the owner (or an admin) designed, so it comes back the next time they open Share. */
+export async function savePageQr(id: string, actor: Actor, design: unknown) {
+  const page = await sharablePage(id, actor);
+  const qr = cleanQrDesign(design);
+  await db.page.update({ where: { id: page.id }, data: { qr } });
+  return qr;
+}
+
 /** How many of the user's own photos they can choose from for the QR code. */
 const QR_PHOTOS = 5;
 
@@ -171,18 +255,23 @@ const QR_PHOTOS = 5;
  * Share link and QR code for one of the user's pages. The browser draws the QR code over one of `pictures`;
  * `qrCode` is a plain one. The template's own cover comes first: the user's photos are only used if they choose one.
  */
-export async function getShareInfo(id: string, userId: string, requestOrigin: string) {
-  const page = await ownedPage(id, userId);
+export async function getShareInfo(id: string, actor: Actor, requestOrigin: string) {
+  const page = await sharablePage(id, actor);
   const shareUrl = `${siteUrl(requestOrigin)}${sharePath(page.shareSlug)}`;
   const customizations = asObject(page.customizations);
   const cover = customizations.templateThumb;
   const { slots, media } = filledMedia(customizations);
   const photos = [...new Set([...slots, ...media].filter(isImageUrl))].filter((photo) => photo !== cover);
+  const saved = page.qr ? cleanQrDesign(page.qr) : null;
+  const pictures = [cover, ...photos.slice(0, QR_PHOTOS)].filter((p): p is string => typeof p === "string" && !!p);
+  // A saved picture the owner uploaded here (not one of the page's photos) must still be offered
+  if (saved?.picture && !pictures.includes(saved.picture)) pictures.push(saved.picture);
   return {
     shareUrl,
     qrCode: await QRCode.toDataURL(shareUrl, { width: 300, margin: 2 }),
     recipientName: page.recipientName ?? "",
-    pictures: [cover, ...photos.slice(0, QR_PHOTOS)].filter((p): p is string => typeof p === "string" && !!p),
+    pictures,
+    qr: saved,
   };
 }
 

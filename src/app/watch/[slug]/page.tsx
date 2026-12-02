@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { StorylyLogo } from "@/components/brand/logo";
 import { SharedSitePage } from "@/components/shared-site-page";
 import { isJsonObject } from "@/lib/structure";
 import { applySlotValues, isSiteStructure, removeWishForm } from "@/lib/site-template";
-import { getSharedPage } from "@/server/pages";
+import { sharePath } from "@/config/site";
+import { findMovedLink, getSharedPage } from "@/server/pages";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -26,7 +27,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function WatchPage({ params }: Props) {
   const { slug } = await params;
   const page = await load(slug);
-  if (!page) notFound();
+  if (!page) {
+    // An old link of a page whose link was changed: QR codes printed before still work
+    const moved = await findMovedLink(slug);
+    if (moved) redirect(sharePath(moved));
+    notFound();
+  }
 
   const snapshot = page.customizations.structureSnapshot;
   const values = isJsonObject(page.customizations.slots) ? page.customizations.slots : {};
