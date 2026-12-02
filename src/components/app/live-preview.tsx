@@ -14,6 +14,7 @@ import { SiteFrame } from "@/components/site-frame";
 import { useBlowDetector } from "@/lib/blow-detector";
 import { withLivePreview, type PreviewState } from "@/lib/site-preview";
 import { applySlotValues, type SiteStructure } from "@/lib/site-template";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 import { useScrollLock } from "@/lib/use-scroll-lock";
 import { cn } from "@/lib/utils";
 
@@ -270,6 +271,7 @@ export function PreviewDialog({
   action?: React.ReactNode;
 }) {
   useScrollLock(true);
+  useCloseOnBack(onClose);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {

@@ -3,6 +3,8 @@
 // this site's cookies, storage or pages.
 
 import { useMemo } from "react";
+import { withBranding } from "@/lib/branding";
+import { withNoDownload } from "@/lib/no-download";
 import { cn } from "@/lib/utils";
 import { withLightVideos } from "@/lib/video";
 
@@ -17,7 +19,7 @@ export function SiteFrame({
   className?: string;
   ref?: React.Ref<HTMLIFrameElement>;
 }) {
-  const page = useMemo(() => withLightVideos(html), [html]);
+  const page = useMemo(() => withBranding(withNoDownload(withLightVideos(html))), [html]);
   return (
     <iframe
       ref={ref}

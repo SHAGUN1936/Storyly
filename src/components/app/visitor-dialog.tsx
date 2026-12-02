@@ -6,6 +6,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 
 export function VisitorDialog({
   title,
@@ -18,6 +19,8 @@ export function VisitorDialog({
 }) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
+  // The phone's Back button closes this dialog (the camera, the reply), not the page under it
+  useCloseOnBack(onClose);
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;

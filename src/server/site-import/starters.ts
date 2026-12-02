@@ -4,6 +4,7 @@
 import "server-only";
 import { BIRTHDAY_MAALKIN } from "./starter-birthday-maalkin";
 import { MAALKIN_DIARY } from "./starter-maalkin-diary";
+import { MAALKIN_DIARY_PREMIUM } from "./starter-maalkin-diary-premium";
 
 /** Neutral "add your photo" placeholder, embedded so starters work without uploads. */
 const PHOTO_PLACEHOLDER =
@@ -165,6 +166,14 @@ export const STARTERS = [
     description:
       "A premium, romantic Hinglish scrapbook: a leather diary that opens on a desk, a heartfelt apology that mends a torn page, an entry a pen writes, an album with bending pages, polaroids on a string, a pop-up birthday cake, a sealed love letter, promises, and a reply that reaches you by email.",
     html: MAALKIN_DIARY,
+  },
+  {
+    id: "maalkin-diary-premium",
+    name: "Maalkin Ki Diary — Premium",
+    category: "Birthday",
+    description:
+      "The Diary of Her: the romantic Hinglish diary reimagined on deep burgundy velvet in candlelight — a handcrafted forest-green leather book with antique-gold embossing, a cinematic opening, realistic pages that turn, and the same heartfelt apology, entry, album, polaroids, cake, sealed letter, promises and emailed reply.",
+    html: MAALKIN_DIARY_PREMIUM,
   },
 ] as const;
 

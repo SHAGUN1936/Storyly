@@ -173,11 +173,27 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
     });
   };
   window.fontsAdded = [addFont("https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Great+Vibes&family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap")];
+  // Weak connection or Data Saver -> a lighter, smoother experience, with a toast so she knows why it looks simpler
+  (function () {
+    var c = navigator.connection || {}, et = c.effectiveType || "";
+    window.storylyLite = c.saveData === true || et === "slow-2g" || et === "2g" || et === "3g";
+    window.storylyToast = function (msg) {
+      var show = function () {
+        if (!document.body) { addEventListener("DOMContentLoaded", show); return; }
+        var t = document.getElementById("storyly-toast");
+        if (!t) { t = document.createElement("div"); t.id = "storyly-toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+        t.textContent = msg; t.className = "on";
+        clearTimeout(window.__stT); window.__stT = setTimeout(function () { t.className = ""; }, 5200);
+      };
+      show();
+    };
+    if (window.storylyLite) storylyToast("Internet thoda dheema hai — halka, smooth version chala rahe hain.");
+  })();
   // The opening comes first. Pictures of it are shown at once (see .still), everything for the 3D one is asked for
   // together, and the pages behind the cover wait for their pictures ("hold")
   (function () {
     var root = document.documentElement, opened = window.storylyPreview && window.storylyPreview.opened;
-    if (opened || matchMedia("(prefers-reduced-motion:reduce)").matches || (navigator.connection && navigator.connection.saveData)) return;
+    if (opened || matchMedia("(prefers-reduced-motion:reduce)").matches || window.storylyLite) return;
     root.classList.add("hold");
     setTimeout(function () { root.classList.remove("hold"); }, 7000);
     function ask(rel, href, as) {
@@ -213,6 +229,8 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
   .window{position:fixed;z-index:50;inset:-9%;background:linear-gradient(118deg,rgba(255,222,168,.13),transparent 46%),url("${src("shade")}") 50%/cover;opacity:.13;pointer-events:none;will-change:transform;animation:breeze 17s ease-in-out infinite}
   @keyframes breeze{0%,100%{transform:translate(0,0) rotate(0)}35%{transform:translate(2.2%,1%) rotate(1deg)}70%{transform:translate(-1.4%,1.8%) rotate(-.7deg)}}
   .setup{max-width:560px;margin:14px auto;padding:10px 14px;border:1px dashed #b89b6b;border-radius:10px;color:#f0e2c8;font-size:14px;text-align:center;overflow-wrap:anywhere}
+  #storyly-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:400;max-width:88vw;padding:11px 18px;border-radius:999px;background:rgba(26,15,9,.94);color:#f3e7ce;font:500 14px/1.45 var(--body,system-ui);text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.45),inset 0 0 0 1px rgba(226,192,120,.38);opacity:0;pointer-events:none;transform:translate(-50%,16px);transition:opacity .4s ease,transform .4s ease}
+  #storyly-toast.on{opacity:1;transform:translate(-50%,0)}
   .js .setup{display:none}
   .defs{position:absolute;width:0;height:0}
 
@@ -255,6 +273,12 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
   .btn:active{translate:0 2px;box-shadow:inset 0 0 0 3px #234539,inset 0 0 0 4px rgba(216,181,109,.55),0 2px 5px rgba(30,18,8,.4)}
   .btn.light{color:var(--green);text-shadow:none;background:linear-gradient(rgba(255,255,255,.4),transparent 50%,rgba(120,82,42,.14)),var(--sheet),var(--card);box-shadow:inset 0 0 0 4px rgba(255,250,236,.6),inset 0 0 0 5px rgba(170,128,54,.6),0 5px 12px rgba(30,18,8,.3)}
   .btn:disabled{opacity:.6}
+  .gate-btn{position:relative;overflow:hidden}
+  .js .gate-btn{animation:gate-glow 2.6s ease-in-out infinite}
+  @keyframes gate-glow{0%,100%{box-shadow:inset 0 0 0 4px rgba(20,46,36,.75),inset 0 0 0 5px rgba(226,192,120,.8),inset 0 2px 1px 5px rgba(255,255,255,.12),0 2px 0 #122820,0 9px 18px rgba(30,18,8,.42),0 0 15px -3px rgba(240,200,120,.4)}50%{box-shadow:inset 0 0 0 4px rgba(20,46,36,.75),inset 0 0 0 5px rgba(246,222,150,1),inset 0 2px 1px 5px rgba(255,255,255,.18),0 2px 0 #122820,0 10px 22px rgba(30,18,8,.45),0 0 28px 1px rgba(245,205,125,.6)}}
+  .gate-btn::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,243,210,.5),transparent);transform:skewX(-18deg);animation:gate-shine 3.6s ease-in-out infinite;pointer-events:none}
+  @keyframes gate-shine{0%,55%{left:-70%}82%,100%{left:130%}}
+  @media (prefers-reduced-motion:reduce){.js .gate-btn{animation:none}.gate-btn::after{display:none}}
   .js-only{display:none}
   .js .js-only,.js-only[data-storyly-slot]{display:inline-flex}
   .row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:26px}
@@ -411,10 +435,10 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
   /* ---------- Polaroids on a string ---------- */
   .string{position:relative;display:flex;gap:26px;margin:0 calc(clamp(26px,8vw,86px)*-1) 0 calc(clamp(38px,9vw,104px)*-1);padding:26px clamp(26px,8vw,86px) 34px clamp(38px,9vw,104px);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
   .string::-webkit-scrollbar{display:none}
-  .hang{position:relative;flex:0 0 min(62vw,236px);scroll-snap-align:center;transform-origin:50% 8px;padding-top:34px;will-change:transform}
+  .hang{position:relative;flex:0 0 min(62vw,236px);scroll-snap-align:center;padding-top:34px}
   .hang::before{content:"";position:absolute;left:-15px;right:-15px;top:14px;height:17px;background:url("${src("twine")}") 0 50%/184px auto repeat-x;filter:drop-shadow(0 5px 3px rgba(40,24,12,.4))}
   .peg{position:absolute;z-index:2;left:50%;top:6px;width:28px;margin-left:-14px}
-  .polaroid{position:relative;padding:11px 11px 8px;border-radius:2px;background:linear-gradient(150deg,#fffdf6,#efe6d4 70%,#e3d6bd);box-shadow:0 0 0 1px rgba(120,84,44,.16),0 1px 0 #fff inset,0 2px 3px rgba(40,24,12,.3),0 18px 22px -6px rgba(40,24,12,.5);cursor:zoom-in}
+  .polaroid{position:relative;transform-origin:50% -22px;will-change:transform;padding:11px 11px 8px;border-radius:2px;background:linear-gradient(150deg,#fffdf6,#efe6d4 70%,#e3d6bd);box-shadow:0 0 0 1px rgba(120,84,44,.16),0 1px 0 #fff inset,0 2px 3px rgba(40,24,12,.3),0 18px 22px -6px rgba(40,24,12,.5);cursor:zoom-in}
   .polaroid::after{inset:11px 11px auto;aspect-ratio:1}
   .polaroid :is(img,video){box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
   .hang:nth-child(odd) .polaroid{rotate:-1.6deg}
@@ -504,6 +528,17 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
   .camera-lay{right:-26px;top:-30px;width:min(34%,210px);rotate:9deg}
   .film{position:relative;width:fit-content;max-width:100%;margin:0 auto;padding:34px 12px;border-radius:6px;background:radial-gradient(circle,transparent 0,transparent 0),repeating-linear-gradient(90deg,transparent 0 10px,#e6d6b8 10px 24px,transparent 24px 34px) 0 10px/34px 13px repeat-x,repeating-linear-gradient(90deg,transparent 0 10px,#e6d6b8 10px 24px,transparent 24px 34px) 0 calc(100% - 10px)/34px 13px repeat-x,#1d1815;box-shadow:0 14px 28px rgba(30,16,8,.45)}
   .film :is(img,video){max-height:72vh;object-fit:contain;border-radius:3px}
+  .film.has-film{cursor:pointer}
+  .play-film{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border:0;padding:0;background:transparent;cursor:pointer}
+  .play-film::before{content:"";width:72px;height:72px;border-radius:50%;background:rgba(18,11,6,.5);box-shadow:0 0 0 2px rgba(246,231,190,.9),0 10px 30px rgba(0,0,0,.5);transition:transform .2s,background .2s}
+  .play-film::after{content:"";position:absolute;border-style:solid;border-width:14px 0 14px 24px;border-color:transparent transparent transparent #f6e7be;margin-left:6px}
+  .play-film:hover::before{transform:scale(1.07);background:rgba(18,11,6,.66)}
+  .film-full{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#0a0603;animation:film-in .25s ease}
+  @keyframes film-in{from{opacity:0}}
+  .film-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(30px) brightness(.5);transform:scale(1.14);pointer-events:none}
+  .film-full video{position:relative;max-width:min(100%,920px);max-height:86%;border-radius:10px;background:#000;box-shadow:0 26px 70px rgba(0,0,0,.7);outline:1px solid rgba(246,231,190,.22)}
+  .film-x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(246,231,190,.5);background:rgba(20,12,7,.72);color:#f3e7ce;font-size:20px;line-height:1;cursor:pointer}
+  .film-x:hover{background:rgba(40,24,14,.9)}
 
   /* ---------- Pop-up cake ---------- */
   .popup{--p:1;position:relative;width:min(100%,500px);height:clamp(340px,96vw,480px);margin:0 auto;perspective:1100px;perspective-origin:50% 12%}
@@ -648,7 +683,7 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
         <div class="turn"></div><div class="turn"></div><div class="turn"></div><div class="turn"></div>
         <div class="front">
           <div>${thing("cover", "")}</div>
-          <div class="foil"><span class="foil-name" data-storyly-recipient="">Maalkin</span><span class="foil-text" ${slot("cover-text", "Cover: naam ke neeche")}>ki diary</span></div>
+          <div class="foil"><span class="foil-name" data-storyly-recipient="">Maalkin</span><span class="foil-text" ${slot("cover-text", "Cover: naam ke neeche")}>mere alfaaz</span></div>
           <div class="marble"></div>
         </div>
         ${thing("real-strap", "buckle")}
@@ -894,18 +929,67 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
   // ---------- Photos that are really videos ----------
   function playable(url) { return url.indexOf("res.cloudinary.com") > -1 ? url.replace(/[.]mov(?=$|[?#])/i, ".mp4") : url; }
   function wake(v) { if (!v.getAttribute("src")) v.src = v.dataset.src; if (!v.controls) { var started = v.play(); if (started) started.catch(function () {}); } }
+
+  // The phone Back button closes whatever is open on top (the film, a zoomed photo), not the page itself
+  var backClosers = [];
+  addEventListener("popstate", function () { var fn = backClosers.pop(); if (fn) fn(true); });
+  function trapBack(close) { backClosers.push(close); history.pushState({ storylyOverlay: backClosers.length }, ""); }
+  function freeBack(close, viaBack) { var i = backClosers.indexOf(close); if (i >= 0) backClosers.splice(i, 1); if (!viaBack) history.back(); }
+
+  // The main film plays full-screen when she taps its play button; the song rests while it plays
+  var filmBox = null, filmReturn = null, songRests = false;
+  function closeFilm(viaBack) {
+    if (!filmBox) return;
+    var open = filmBox; filmBox = null;
+    try { open.querySelector("video").pause(); } catch (err) {}
+    open.remove();
+    root.classList.remove("locked");
+    if (songRests) { songRests = false; if (musicBtn) musicBtn.click(); }
+    freeBack(closeFilm, viaBack);
+    if (filmReturn && filmReturn.focus) filmReturn.focus({ preventScroll: true });
+  }
+  function openFilm(src, poster, from) {
+    if (filmBox) return;
+    filmReturn = from || null;
+    var box = make("div", "film-full"), v = make("video"), x = make("button", "film-x");
+    if (poster) { var bg = make("img", "film-bg"); bg.src = poster; bg.alt = ""; bg.setAttribute("aria-hidden", "true"); box.appendChild(bg); }
+    v.src = src; if (poster) v.poster = poster;
+    v.controls = true; v.autoplay = true; v.setAttribute("playsinline", "");
+    x.type = "button"; x.setAttribute("aria-label", "Band karein"); x.innerHTML = "&#10005;";
+    box.appendChild(v); box.appendChild(x);
+    box.addEventListener("click", function (e) { if (e.target === box) closeFilm(); });
+    x.addEventListener("click", function () { closeFilm(); });
+    d.body.appendChild(box); filmBox = box;
+    root.classList.add("locked");
+    trapBack(closeFilm);
+    if (musicBtn && musicBtn.classList.contains("sl-playing")) { songRests = true; musicBtn.click(); }
+    var p = v.play(); if (p) p.catch(function () {});
+    x.focus({ preventScroll: true });
+  }
+  d.addEventListener("keydown", function (e) { if (e.key === "Escape" && filmBox) { e.preventDefault(); closeFilm(); } });
+
+  var hasFilm = false;
   $$("img[data-storyly-video-src]").forEach(function (img) {
-    var v = make("video"), main = !!img.closest(".film");
+    var src = playable(img.getAttribute("data-storyly-video-src")), main = !!img.closest(".film");
+    if (main) {
+      hasFilm = true;
+      var film = img.closest(".film");
+      film.classList.add("has-film");
+      var btn = make("button", "play-film");
+      btn.type = "button"; btn.setAttribute("aria-label", "Video chalaiye");
+      film.appendChild(btn);
+      btn.addEventListener("click", function () { openFilm(src, /^data:/.test(img.getAttribute("src")) ? "" : img.getAttribute("src"), btn); });
+      return;
+    }
+    var v = make("video");
     [].forEach.call(img.attributes, function (a) { if (a.name !== "src" && a.name !== "alt") v.setAttribute(a.name, a.value); });
-    v.dataset.src = playable(img.getAttribute("data-storyly-video-src"));
-    if (!/^data:/.test(img.getAttribute("src"))) v.poster = img.src;
-    v.setAttribute("playsinline", "");
-    v.preload = main ? "metadata" : "none";
-    if (main) { v.controls = true; v.src = v.dataset.src; } else { v.muted = true; v.defaultMuted = true; v.loop = true; }
+    v.dataset.src = src;
+    if (!/^data:/.test(img.getAttribute("src"))) v.poster = img.getAttribute("src");
+    v.setAttribute("playsinline", ""); v.preload = "none"; v.muted = true; v.defaultMuted = true; v.loop = true;
     img.replaceWith(v);
   });
-  var mainVideo = d.querySelector(".film video");
-  if (!mainVideo && d.getElementById("video")) d.getElementById("video").remove();
+  var mainVideo = null;
+  if (!hasFilm && d.getElementById("video")) d.getElementById("video").remove();
   var watching = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) { if (e.isIntersecting) wake(e.target); else e.target.pause(); });
   }, { threshold: 0.1 });
@@ -1029,9 +1113,17 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
    * shown. If it can't run, it calls failed() and the simpler diary made with CSS is used.
    * Everything that moves depends only on one number (the time in the film), so closing is opening played backwards.
    */
-  function realDiary(gate, ready, failed) {
+  function realDiary(gate, ready0, failed0) {
     var place = gate.querySelector(".desk-book");
-    if (!place || reduce || (navigator.connection && navigator.connection.saveData)) { failed(); return; }
+    if (!place || reduce || window.storylyLite) { failed0(); return; }
+    // The 3D opening gets one chance; if a slow phone or network can't build it in time, fall back to the smooth
+    // flat diary and say why, so she never sits watching it stutter or hang.
+    var shown3d = false, bailed = false;
+    function ready(x) { if (bailed) return; shown3d = true; ready0(x); }
+    var failed = failed0;
+    setTimeout(function () {
+      if (!shown3d && !bailed) { bailed = true; if (window.storylyToast) storylyToast("Internet thoda dheema hai — halka, smooth version chala rahe hain."); failed0(); }
+    }, 6500);
     // Asked for and decoded while three.js is still on its way
     var early = ${JSON.stringify(REAL_PICTURES)}.map(function (name) {
       var img = new Image();
@@ -1041,15 +1133,15 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
     });
     early.forEach(function (one) { one.catch(function () {}); });
     import("${THREE_FILE}").then(function (T) {
-      var small = Math.min(innerWidth, innerHeight) < 700, sharp = Math.min(window.devicePixelRatio || 1, 2);
+      var small = Math.min(innerWidth, innerHeight) < 700, sharp = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
       var canvas = make("canvas", "real");
       canvas.setAttribute("aria-hidden", "true");
-      var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
+      var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: !small, powerPreference: "high-performance" });
       renderer.setPixelRatio(sharp);
       renderer.toneMapping = T.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.02;
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = T.PCFSoftShadowMap;
+      renderer.shadowMap.type = small ? T.PCFShadowMap : T.PCFSoftShadowMap;
       var scene = new T.Scene(), camera = new T.PerspectiveCamera(28, 1, 0.5, 90);
       scene.background = new T.Color(0x140c08);
       var colours = [0, 3, 4, 5, 6, 7, 8, 9];
@@ -1993,15 +2085,16 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
     var img = view.querySelector("img"), video = view.querySelector("video"), text = view.querySelector("p"), close = view.querySelector("button"), opener = null;
     view.setAttribute("role", "dialog"); view.setAttribute("aria-modal", "true"); view.setAttribute("aria-hidden", "true");
     pauseSongFor(video);
-    function shut() {
+    function shut(viaBack) {
       if (!view.classList.contains("open")) return;
       view.classList.remove("open");
       view.setAttribute("aria-hidden", "true");
       root.classList.remove("locked");
       video.pause();
+      freeBack(shut, viaBack);
       if (opener) opener.focus({ preventScroll: true });
     }
-    close.addEventListener("click", shut);
+    close.addEventListener("click", function () { shut(); });
     view.addEventListener("click", function (e) { if (e.target === view) shut(); });
     view.addEventListener("keydown", function (e) {
       if (e.key === "Escape") shut();
@@ -2019,6 +2112,7 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
         view.classList.add("open");
         view.setAttribute("aria-hidden", "false");
         root.classList.add("locked");
+        trapBack(shut);
         close.focus({ preventScroll: true });
       }
       card.tabIndex = 0;
@@ -2032,7 +2126,7 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
   // ---------- Polaroids swing on their string when she scrolls ----------
   var swing = null;
   feature(".string", function (string) {
-    var all = $$(".hang", string).map(function (el, i) { return { el: el, angle: 0, speed: 0, loose: 0.8 + (i % 3) * 0.2 }; }), moving = false, seen = false, lastX = string.scrollLeft;
+    var all = $$(".hang", string).map(function (el, i) { return { el: el.querySelector(".polaroid") || el, angle: 0, speed: 0, loose: 0.8 + (i % 3) * 0.2 }; }), moving = false, seen = false, lastX = string.scrollLeft;
     if (!all.length) { var section = string.closest("section"); if (section) section.remove(); return; }
     if (reduce) return;
     function tick() {
@@ -2320,6 +2414,129 @@ export const MAALKIN_DIARY = String.raw`<!doctype html>
 })();
 </script>
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Great+Vibes&family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"></noscript>
+<style>
+  /* FLIPBOOK-START */
+  /* ---------- Reading mode: scroll (default) or a flip book ---------- */
+  .read-toggle{position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;display:none;align-items:center;gap:7px;padding:9px 14px 9px 12px;border:0;border-radius:999px;cursor:pointer;font:600 13px/1 var(--body);color:#f3e7ce;background:linear-gradient(#2d5446,#1d3a2f);box-shadow:inset 0 0 0 1px rgba(226,192,120,.5),0 6px 16px rgba(20,12,6,.42)}
+  .begun .read-toggle{display:inline-flex}
+  .read-toggle svg{width:17px;height:17px;fill:none;stroke:#ecd9a6;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .read-toggle .ln-flip{display:inline}.read-toggle .ln-scroll{display:none}
+  .bookmode .read-toggle .ln-flip{display:none}.bookmode .read-toggle .ln-scroll{display:inline}
+
+  .bookmode{overflow:hidden;perspective:2600px;perspective-origin:50% 42%}
+  .bookmode body{overflow:hidden}
+  .bookmode footer,.bookmode .setup,.bookmode [data-storyly-group],.bookmode .down{display:none!important}
+  .bookmode .window{opacity:.5}
+  .bookmode .leaf{position:fixed;top:calc(16px + env(safe-area-inset-top));height:calc(100dvh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom));left:50%;width:min(93vw,700px);margin:0 0 0 max(-46.5vw,-350px);padding-top:46px;padding-bottom:54px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;display:none;border-radius:4px 7px 7px 4px;will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 10px 30px rgba(8,4,1,.45),0 30px 60px -12px rgba(8,4,1,.5)}
+  .bookmode .leaf::-webkit-scrollbar{display:none}
+  .bookmode .leaf.pg-on{display:block;z-index:3}
+  .bookmode .leaf.pg-below{display:block;z-index:1}
+  .bookmode .leaf.pg-move{z-index:8;transform-origin:left center;transition:transform .66s cubic-bezier(.33,.06,.2,1)}
+  .bookmode .leaf.pg-fold{transform:rotateY(-174deg)}
+  .bookmode .leaf.pg-move::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,rgba(10,5,2,.34),rgba(10,5,2,0) 42%)}
+  @media (prefers-reduced-motion:reduce){.bookmode .leaf.pg-move{transition:none}}
+
+  .pg-prev,.pg-next,.pg-hint,.pg-count{display:none}
+  .bookmode .pg-prev,.bookmode .pg-next{position:fixed;top:0;bottom:0;width:16%;max-width:130px;z-index:5;border:0;padding:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .bookmode .pg-prev{left:0}.bookmode .pg-next{right:0}
+  .bookmode .pg-prev:disabled,.bookmode .pg-next:disabled{cursor:default}
+  .bookmode .pg-hint{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;display:block;color:#f2e6cd;font:500 12.5px/1 var(--body);text-align:center;background:rgba(26,15,9,.72);padding:7px 15px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(226,192,120,.3);opacity:0;transition:opacity .5s;pointer-events:none}
+  .bookmode .pg-hint.on{opacity:.92}
+  .bookmode .pg-count{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:70;display:block;color:#e9d7a6;font:600 12.5px/1 var(--body);letter-spacing:.06em;opacity:.72;background:rgba(26,15,9,.5);padding:5px 12px;border-radius:999px}
+  .bookmode .leaf .name{overflow-wrap:anywhere;clip-path:none!important}
+
+  .bookmode .piece+.piece{display:none}.bookmode .piece{clip-path:none!important;opacity:1!important;transform:none!important}
+  .bookmode .card{position:relative!important;inset:auto!important;transform:none!important;opacity:1!important;height:auto!important;margin:0 0 14px!important}
+  .bookmode .leaf .show{opacity:1!important;translate:none!important}
+  .bookmode .leaf .drop{opacity:1!important;scale:1!important;translate:none!important}
+</style>
+<script>
+(function () {
+  var d = document, root = d.documentElement;
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var leaves = [].slice.call(d.querySelectorAll(".leaf"));
+  if (leaves.length < 2) return;
+  var idx = 0, busy = false, on = false;
+
+  function reveal(leaf) {
+    [].slice.call(leaf.querySelectorAll(".show,.drop,.line")).forEach(function (el) { el.classList.add("in"); });
+    leaf.classList.add("in");
+  }
+  function place() {
+    leaves.forEach(function (l, n) { l.classList.remove("pg-on", "pg-below", "pg-move", "pg-fold"); if (n === idx) l.classList.add("pg-on"); });
+    reveal(leaves[idx]);
+    try { leaves[idx].scrollTop = 0; } catch (e) {}
+    if (prevBtn) prevBtn.disabled = idx === 0;
+    if (nextBtn) nextBtn.disabled = idx === leaves.length - 1;
+    if (count) count.textContent = (idx + 1) + " / " + leaves.length;
+  }
+  function go(to) {
+    to = Math.max(0, Math.min(leaves.length - 1, to));
+    if (busy || to === idx) return;
+    var dir = to > idx ? 1 : -1, cur = leaves[idx], nxt = leaves[to];
+    reveal(nxt);
+    if (reduce) { idx = to; place(); return; }
+    busy = true;
+    if (dir > 0) {
+      nxt.classList.add("pg-below"); nxt.classList.remove("pg-on");
+      cur.classList.add("pg-move");
+      void cur.offsetWidth;
+      cur.classList.add("pg-fold");
+    } else {
+      cur.classList.add("pg-below"); cur.classList.remove("pg-on");
+      nxt.classList.add("pg-on", "pg-move", "pg-fold");
+      void nxt.offsetWidth;
+      nxt.classList.remove("pg-fold");
+    }
+    if (window.storylyRustle) window.storylyRustle();
+    var mover = dir > 0 ? cur : nxt;
+    var done = function () {
+      mover.removeEventListener("transitionend", done);
+      idx = to; place();
+      busy = false;
+    };
+    mover.addEventListener("transitionend", done);
+    setTimeout(function () { if (busy) done(); }, 760);
+  }
+
+  var toggle = d.createElement("button");
+  toggle.type = "button"; toggle.className = "read-toggle"; toggle.setAttribute("aria-label", "Padhne ka tareeka badlein");
+  toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-2-1.4-4.5-1.8-7-1.3v13c2.5-.5 5-.1 7 1.3 2-1.4 4.5-1.8 7-1.3v-13c-2.5-.5-5-.1-7 1.3zM12 5v13"/></svg><span class="ln-flip">Palat ke padhiye</span><span class="ln-scroll">Scroll</span>';
+  var prevBtn = d.createElement("button"); prevBtn.type = "button"; prevBtn.className = "pg-prev"; prevBtn.setAttribute("aria-label", "Pichhla panna");
+  var nextBtn = d.createElement("button"); nextBtn.type = "button"; nextBtn.className = "pg-next"; nextBtn.setAttribute("aria-label", "Agla panna");
+  var hint = d.createElement("div"); hint.className = "pg-hint"; hint.textContent = "Panne palatne ke liye idhar-udhar swipe kijiye";
+  var count = d.createElement("div"); count.className = "pg-count";
+  d.body.appendChild(toggle); d.body.appendChild(prevBtn); d.body.appendChild(nextBtn); d.body.appendChild(hint); d.body.appendChild(count);
+
+  function enter() {
+    var mid = scrollY + innerHeight / 2, best = 0, bestD = 1e9;
+    leaves.forEach(function (l, n) { var r = l.offsetTop + l.offsetHeight / 2, dd = Math.abs(r - mid); if (dd < bestD) { bestD = dd; best = n; } });
+    idx = best; on = true; root.classList.add("bookmode"); place();
+    hint.classList.add("on"); setTimeout(function () { hint.classList.remove("on"); }, 3600);
+  }
+  function leave() {
+    on = false; root.classList.remove("bookmode");
+    leaves.forEach(function (l) { l.classList.remove("pg-on", "pg-below", "pg-move", "pg-fold"); });
+    try { leaves[idx].scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); } catch (e) {}
+  }
+  toggle.addEventListener("click", function () { on ? leave() : enter(); });
+  prevBtn.addEventListener("click", function () { go(idx - 1); });
+  nextBtn.addEventListener("click", function () { go(idx + 1); });
+  d.addEventListener("keydown", function (e) {
+    if (!on) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(idx + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(idx - 1); }
+    else if (e.key === "Escape") { leave(); }
+  });
+  var x0 = 0, y0 = 0, tracking = false;
+  d.addEventListener("touchstart", function (e) { if (!on || busy) return; var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; tracking = true; }, { passive: true });
+  d.addEventListener("touchend", function (e) {
+    if (!on || !tracking) return; tracking = false;
+    var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) { go(idx + (dx < 0 ? 1 : -1)); }
+  }, { passive: true });
+})();
+</script>
 </body>
 </html>
 `;

@@ -1,10 +1,8 @@
 "use client";
 
-// A photo booth for visitors. They choose how they feel, the live picture gets that mood's light and weather,
-// and a countdown takes three photos that become one strip.
-//
-// The camera only starts when they press its button (and then the browser asks too), and stops after the third
-// photo or when this closes. Photos stay on their device unless they add the strip to their reply and send that.
+// A photo booth for visitors. The camera opens as soon as the booth does (the browser asks the first time), the live
+// picture gets the mood's light and weather, and one tap of the shutter takes the photo. Below it, a Send button adds
+// the photo to their reply. Photos stay on their device unless they send them.
 
 import { Camera, Check, Download, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -54,7 +52,6 @@ const MOODS: Mood[] = [
   },
 ];
 
-const SHOTS = 3;
 const SHOT = { width: 800, height: 800 };
 const random = (a: number, b: number) => a + Math.random() * (b - a);
 type Bit = { x: number; y: number; size: number; speed: number; sway: number; turn: number };
@@ -153,38 +150,34 @@ function drawFrame(
   }
 }
 
-/** The three photos on one strip with the mood, the date and the time. */
-function makeStrip(shots: HTMLCanvasElement[], mood: Mood) {
-  const strip = document.createElement("canvas");
-  const edge = 44;
-  const gap = 24;
-  strip.width = SHOT.width + edge * 2;
-  strip.height = edge + (SHOT.height + gap) * shots.length + 150;
-  const c = strip.getContext("2d")!;
-  const paper = c.createLinearGradient(0, 0, strip.width, strip.height);
+/** The photo framed on mood paper, with the mood, the date and the time. */
+function framePhoto(shot: HTMLCanvasElement, mood: Mood) {
+  const card = document.createElement("canvas");
+  const edge = 40;
+  card.width = SHOT.width + edge * 2;
+  card.height = SHOT.height + edge + 150;
+  const c = card.getContext("2d")!;
+  const paper = c.createLinearGradient(0, 0, card.width, card.height);
   paper.addColorStop(0, "#4b0f28");
   paper.addColorStop(1, "#14060f");
   c.fillStyle = paper;
-  c.fillRect(0, 0, strip.width, strip.height);
+  c.fillRect(0, 0, card.width, card.height);
   c.strokeStyle = "#d8a657";
   c.lineWidth = 3;
-  c.strokeRect(16, 16, strip.width - 32, strip.height - 32);
-  shots.forEach((shot, i) => {
-    const y = edge + i * (SHOT.height + gap);
-    c.drawImage(shot, edge, y);
-    c.strokeStyle = "#f7c873";
-    c.lineWidth = 2;
-    c.strokeRect(edge, y, SHOT.width, SHOT.height);
-  });
+  c.strokeRect(16, 16, card.width - 32, card.height - 32);
+  c.drawImage(shot, edge, edge);
+  c.strokeStyle = "#f7c873";
+  c.lineWidth = 2;
+  c.strokeRect(edge, edge, SHOT.width, SHOT.height);
   c.textAlign = "center";
   c.fillStyle = "#ffe7a8";
   c.font = "italic 600 58px Georgia, serif";
-  c.fillText(`Aaj ka mood: ${mood.label}`, strip.width / 2, strip.height - 92);
+  c.fillText(`Aaj ka mood: ${mood.label}`, card.width / 2, card.height - 92);
   c.fillStyle = "#e6cfd8";
   c.font = "28px Arial, sans-serif";
   const now = new Date().toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short" });
-  c.fillText(now, strip.width / 2, strip.height - 44);
-  return strip.toDataURL("image/jpeg", 0.84);
+  c.fillText(now, card.width / 2, card.height - 44);
+  return card.toDataURL("image/jpeg", 0.86);
 }
 
 export function MoodBooth({
@@ -194,16 +187,14 @@ export function MoodBooth({
   onClose,
 }: {
   mood?: string;
-  /** Whether this page can email its owner. If not, the strip can only be saved. */
+  /** Whether this page can email its owner. If not, the photo can only be saved. */
   canSend: boolean;
   onAdd: (photo: string, mood: string) => void;
   onClose: () => void;
 }) {
   const [moodId, setMoodId] = useState(() => MOODS.find((m) => m.id === firstMood)?.id ?? MOODS[0].id);
-  const [stage, setStage] = useState<"start" | "opening" | "live" | "counting" | "done">("start");
-  const [count, setCount] = useState(0);
-  const [taken, setTaken] = useState(0);
-  const [strip, setStrip] = useState("");
+  const [stage, setStage] = useState<"opening" | "live" | "done" | "blocked">("opening");
+  const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
   const [flash, setFlash] = useState(0);
   const view = useRef<HTMLCanvasElement>(null);
@@ -221,26 +212,10 @@ export function MoodBooth({
     stream.current = null;
     if (video.current) video.current.srcObject = null;
   }, []);
-  useEffect(() => {
-    closed.current = false;
-    // Switching to another app or tab turns the camera off
-    const onHide = () => {
-      if (!document.hidden || !stream.current) return;
-      stopCamera();
-      setStage("start");
-    };
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      closed.current = true;
-      stopCamera();
-    };
-  }, [stopCamera]);
 
-  async function openCamera() {
+  const openCamera = useCallback(async () => {
     setError("");
-    setStrip("");
-    setTaken(0);
+    setPhoto("");
     setStage("opening");
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("", "NotFoundError");
@@ -257,19 +232,36 @@ export function MoodBooth({
     } catch (err) {
       stopCamera();
       if (closed.current) return;
-      setStage("start");
+      setStage("blocked");
       setError(
         (err as DOMException).name === "NotAllowedError"
-          ? "Camera ki permission nahi mili. Koi baat nahi, aap bina photo ke bhi jawab bhej sakti hain."
+          ? "Camera ki ijaazat nahi mili. Allow karke dobara try kijiye — ya bina photo ke bhi jawab bhej sakti hain."
           : "Is phone ya browser mein camera nahi khul paaya.",
       );
     }
-  }
+  }, [stopCamera]);
+
+  // The camera opens as soon as the booth does (the first tap that opened it counts as the go-ahead)
+  useEffect(() => {
+    closed.current = false;
+    void openCamera();
+    // Switching to another app or tab turns the camera off
+    const onHide = () => {
+      if (!document.hidden || !stream.current) return;
+      stopCamera();
+      setStage("blocked");
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      closed.current = true;
+      stopCamera();
+    };
+  }, [openCamera, stopCamera]);
 
   // The live picture
-  const running = stage === "live" || stage === "counting";
   useEffect(() => {
-    if (!running) return;
+    if (stage !== "live") return;
     const c = view.current?.getContext("2d");
     const v = video.current;
     if (!c || !v) return;
@@ -285,43 +277,20 @@ export function MoodBooth({
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [running]);
+  }, [stage]);
 
-  // 3, 2, 1, photo: three times
-  useEffect(() => {
-    if (stage !== "counting") return;
-    let stopped = false;
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    async function run() {
-      const shots: HTMLCanvasElement[] = [];
-      for (let i = 0; i < SHOTS; i++) {
-        for (let n = 3; n > 0; n--) {
-          setCount(n);
-          await wait(850);
-          if (stopped) return;
-        }
-        setCount(0);
-        const shot = document.createElement("canvas");
-        shot.width = SHOT.width;
-        shot.height = SHOT.height;
-        if (!view.current) return;
-        shot.getContext("2d")!.drawImage(view.current, 0, 0, SHOT.width, SHOT.height);
-        shots.push(shot);
-        setTaken(i + 1);
-        setFlash((f) => f + 1);
-        await wait(650);
-        if (stopped) return;
-      }
-      stopCamera();
-      setStrip(makeStrip(shots, current.current));
-      setStage("done");
-    }
-    void run();
-    return () => {
-      stopped = true;
-      setCount(0);
-    };
-  }, [stage, stopCamera]);
+  // One tap of the shutter: the photo, framed on mood paper
+  function capture() {
+    if (stage !== "live" || !view.current) return;
+    const shot = document.createElement("canvas");
+    shot.width = SHOT.width;
+    shot.height = SHOT.height;
+    shot.getContext("2d")!.drawImage(view.current, 0, 0, SHOT.width, SHOT.height);
+    setFlash((f) => f + 1);
+    stopCamera();
+    setPhoto(framePhoto(shot, current.current));
+    setStage("done");
+  }
 
   return (
     <VisitorDialog title="Aaj ka mood, abhi" onClose={onClose}>
@@ -332,29 +301,29 @@ export function MoodBooth({
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={strip}
-            alt={`Teen photos ki strip. Mood: ${mood.label}`}
-            className="mx-auto max-h-[58dvh] rounded-lg shadow-2xl"
+            src={photo}
+            alt={`Aapki photo. Mood: ${mood.label}`}
+            className="mx-auto max-h-[56dvh] rounded-lg shadow-2xl"
           />
           <p className="mt-3 text-center text-sm leading-6 text-[#e6cfd8]">
             Yeh photo sirf aapke phone mein hai. Aapke bheje bina kahin nahi jaayegi.
           </p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <button type="button" onClick={openCamera} className={visitorButton.line}>
+          {canSend && (
+            <button
+              type="button"
+              onClick={() => onAdd(photo, mood.label)}
+              className={cn(visitorButton.gold, "mt-4 w-full")}
+            >
+              <Check size={17} aria-hidden /> Jawab mein bhejiye
+            </button>
+          )}
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => void openCamera()} className={visitorButton.line}>
               <RotateCcw size={16} aria-hidden /> Dobara
             </button>
-            <a href={strip} download="aaj-ka-mood.jpg" className={visitorButton.line}>
+            <a href={photo} download="aaj-ka-mood.jpg" className={visitorButton.line}>
               <Download size={16} aria-hidden /> Save
             </a>
-            {canSend && (
-              <button
-                type="button"
-                onClick={() => onAdd(strip, mood.label)}
-                className={cn(visitorButton.gold, "col-span-2")}
-              >
-                <Check size={17} aria-hidden /> Apne jawab mein jodiye
-              </button>
-            )}
           </div>
         </>
       ) : (
@@ -365,36 +334,39 @@ export function MoodBooth({
               width={SHOT.width}
               height={SHOT.height}
               aria-label="Camera"
-              className={cn("size-full", !running && "opacity-0")}
+              className={cn("size-full", stage !== "live" && "opacity-0")}
             />
-            {!running && (
+            {stage !== "live" && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-7 text-center">
-                <Camera size={40} strokeWidth={1.4} className="text-[#f7c873]" aria-hidden />
+                <Camera
+                  size={40}
+                  strokeWidth={1.4}
+                  className={cn("text-[#f7c873]", stage === "opening" && "animate-pulse")}
+                  aria-hidden
+                />
                 <p className="text-sm leading-6 text-[#f3e1e8]">
-                  Camera sirf aapki ijaazat se khulega aur teesri photo ke baad band ho jaayega. Koi photo apne aap nahi
-                  bheji jaati.
+                  {stage === "opening"
+                    ? "Camera khul raha hai…"
+                    : error || "Camera sirf aapki ijaazat se khulega. Koi photo apne aap nahi bheji jaati."}
                 </p>
               </div>
             )}
-            {count > 0 && (
-              <span
-                key={`${taken}-${count}`}
-                aria-live="assertive"
-                className="absolute inset-0 flex animate-fade-in items-center justify-center font-serif text-[150px] leading-none text-white drop-shadow-[0_4px_24px_rgba(0,0,0,.7)]"
-              >
-                {count}
-              </span>
-            )}
-            {flash > 0 && running && (
+            {flash > 0 && stage === "live" && (
               <span
                 key={flash}
                 className="pointer-events-none absolute inset-0 animate-[booth-flash_.6s_ease-out_both] bg-white"
               />
             )}
-            {running && (
-              <span className="absolute top-3 right-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold tabular-nums">
-                {taken} / {SHOTS}
-              </span>
+            {/* The shutter: one tap takes the photo */}
+            {stage === "live" && (
+              <button
+                type="button"
+                onClick={capture}
+                aria-label="Photo lijiye"
+                className="absolute bottom-4 left-1/2 flex size-[72px] -translate-x-1/2 items-center justify-center rounded-full ring-4 ring-white/80 ring-offset-2 ring-offset-black/30 transition-transform active:scale-90"
+              >
+                <span className="size-[58px] rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,.5)]" />
+              </button>
             )}
           </div>
 
@@ -404,10 +376,9 @@ export function MoodBooth({
                 key={m.id}
                 type="button"
                 aria-pressed={m.id === moodId}
-                disabled={stage === "counting"}
                 onClick={() => setMoodId(m.id)}
                 className={cn(
-                  "min-h-11 rounded-full border px-4 text-sm font-medium transition-colors disabled:opacity-60",
+                  "min-h-10 rounded-full border px-4 text-sm font-medium transition-colors",
                   m.id === moodId
                     ? "border-[#f0c877] bg-[#f0c877] text-[#35081a]"
                     : "border-white/25 text-[#fff4ea] hover:bg-white/10",
@@ -418,23 +389,11 @@ export function MoodBooth({
             ))}
           </div>
 
-          {error && (
-            <p role="alert" className="mt-4 text-center text-sm leading-6 text-[#ffc2cf]">
-              {error}
-            </p>
+          {stage === "blocked" && (
+            <button type="button" onClick={() => void openCamera()} className={cn(visitorButton.gold, "mt-5 w-full")}>
+              <Camera size={18} aria-hidden /> Camera kholiye
+            </button>
           )}
-          <button
-            type="button"
-            disabled={stage === "opening" || stage === "counting"}
-            onClick={() => (stage === "live" ? (setTaken(0), setStage("counting")) : void openCamera())}
-            className={cn(visitorButton.gold, "mt-5 w-full")}
-          >
-            <Camera size={18} aria-hidden />
-            {stage === "start" && "Camera kholiye"}
-            {stage === "opening" && "Camera khul raha hai…"}
-            {stage === "live" && "3 photos lijiye"}
-            {stage === "counting" && "Muskuraiye…"}
-          </button>
         </>
       )}
     </VisitorDialog>
