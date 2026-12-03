@@ -56,8 +56,8 @@ export async function Features() {
     <Section id="features" muted>
       <SectionHeader
         eyebrow="Features"
-        title="Everything a special page needs"
-        description="Simple enough for anyone, flexible enough to make every page unique."
+        title="Everything a cute wish needs"
+        description="Simple enough for anyone, flexible enough to make every wish feel personal."
       />
 
       <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -65,11 +65,11 @@ export async function Features() {
           index={0}
           dark
           className="lg:col-span-2"
-          title="Designer-made templates"
-          text="Start from layouts made for weddings, birthdays, invitations and events, then make them yours."
+          title="Ready-made wish designs"
+          text="Start from scrapbooks, flip books, stories and more, then make them yours."
           visual={
             <div className="flex translate-y-10 items-end gap-4 pt-8">
-              {(["birthday", "wedding", "couple"] as const).map((design, i) => (
+              {(["flipbook", "scrapbook", "story"] as const).map((design, i) => (
                 <Parallax key={design} speed={i === 1 ? 0.25 : 0.1}>
                   <MiniPage
                     design={design}
@@ -89,7 +89,7 @@ export async function Features() {
           text="Click any text or photo on the page to change it."
           visual={
             <div className="relative">
-              <p className="font-serif text-4xl text-zinc-900">Our big day</p>
+              <p className="font-serif text-4xl text-zinc-900">Happy you day</p>
               <span className="absolute -inset-x-3 -inset-y-2 rounded-sm outline-2 outline-zinc-900" />
               <span className="absolute -top-2 -right-1 h-12 w-0.5 translate-x-3 bg-zinc-900" />
             </div>
@@ -123,7 +123,7 @@ export async function Features() {
         <Tile
           index={3}
           title="Phone and desktop"
-          text="See exactly how guests will see it, and adjust each screen on its own."
+          text="See exactly how they will see it, and adjust each screen on its own."
           visual={
             <div className="flex items-end gap-3 text-zinc-300">
               <Monitor size={120} strokeWidth={0.8} aria-hidden />
@@ -134,7 +134,7 @@ export async function Features() {
         <Tile
           index={4}
           title="One link and a QR code"
-          text="Publish in a click. Share the short link anywhere, or print the QR code on cards."
+          text="Publish in a click. Send the short link anywhere, or print the QR code on a gift."
           visual={
             <div className="flex items-center gap-5">
               <div
@@ -143,7 +143,7 @@ export async function Features() {
               />
               <div className="space-y-2">
                 <span className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1.5 pr-3 pl-2 text-sm text-zinc-700 shadow-xs">
-                  <Link2 size={14} aria-hidden /> storyly.app/our-day
+                  <Link2 size={14} aria-hidden /> storyly.app/for-you
                 </span>
                 <span className="flex w-fit items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1 text-xs font-medium text-white">
                   <Check size={12} aria-hidden /> Link copied

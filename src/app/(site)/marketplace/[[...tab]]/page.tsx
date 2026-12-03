@@ -24,8 +24,8 @@ export default async function MarketplacePage(props: TabProps) {
     <>
       <PageHeader
         eyebrow="Template marketplace"
-        title="Premium templates, one-time purchase"
-        description="Buy a premium template once and it stays in your library permanently. Use it on every page you create, with no subscription and no watermark."
+        title="Cute wishes, ready to make yours"
+        description="Single pages, flip books, scrapbooks, websites, videos and stories. Buy a premium design once and it stays in your library, with no subscription and no watermark."
       />
       <Container className="py-12 sm:py-16">
         <SubNav base="/marketplace" items={MARKETPLACE_TABS} />

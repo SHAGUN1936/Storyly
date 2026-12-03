@@ -45,7 +45,7 @@ export function TestimonialFields({ item }: { item?: Testimonial }) {
   return (
     <div className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Who" hint="e.g. Wedding couple. Avoid personal names">
+        <Field label="Who" hint="e.g. Best friend. Avoid personal names">
           <Input name="name" defaultValue={item?.name} required maxLength={80} />
         </Field>
         <Field label="Where" hint="e.g. Udaipur">

@@ -19,9 +19,9 @@ export const DEFAULT_FAQS = [
       "No. Every template is designed by professionals. You click any text, photo or video to replace it, and layout guides keep everything aligned.",
   },
   {
-    question: "How do guests open my page?",
+    question: "How do they open my wish?",
     answer:
-      "Every published page gets a short link and a QR code. Guests open it in their phone's browser; there is nothing to install.",
+      "Every published wish gets a short link and a QR code. It opens in their phone's browser; there is nothing to install.",
   },
   {
     question: "Can I edit a page after sharing it?",

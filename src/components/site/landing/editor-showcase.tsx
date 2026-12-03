@@ -20,7 +20,7 @@ const POINTS = [
   {
     icon: Sparkles,
     title: "Motion that feels premium",
-    text: "Add entrance and scroll animations, countdowns, maps and galleries in a click.",
+    text: "Add entrance and scroll animations, countdowns, music and galleries in a click.",
   },
 ];
 
@@ -79,7 +79,7 @@ function EditorMockup() {
         {/* Canvas with a selected heading */}
         <div className="relative flex min-w-0 flex-1 items-center justify-center bg-zinc-100 p-6">
           <div className="relative w-[210px] shadow-xl sm:w-[260px]">
-            <MiniPage design="wedding" />
+            <MiniPage design="single" />
             <div className="pointer-events-none absolute top-[37%] left-[10%] h-[17%] w-[80%] animate-demo-select outline-2 outline-zinc-900">
               <span className="absolute -top-7 left-0 flex items-center gap-1 rounded-md bg-zinc-900 px-2 py-1 text-[9px] font-medium whitespace-nowrap text-white">
                 Heading

@@ -1,10 +1,25 @@
 // Dropdown lists and fixed values used by both the browser and the server.
 
 /** Categories admins can publish official templates in. */
-export const TEMPLATE_CATEGORIES = ["Love", "Friendship", "Birthday", "Memories", "Wedding"] as const;
+export const TEMPLATE_CATEGORIES = [
+  // How the wish is made
+  "Single Page",
+  "Flip Book",
+  "Scrapbook",
+  "Website",
+  "Video",
+  "Story",
+  // What it is for
+  "Birthday",
+  "Love",
+  "Friendship",
+  "Sorry",
+  "Thank You",
+  "Memories",
+] as const;
 
 /** Builders get a few extra categories on top of the admin ones. */
-export const BUILDER_CATEGORIES = [...TEMPLATE_CATEGORIES, "Event", "Invitation", "Couple", "Greeting"] as const;
+export const BUILDER_CATEGORIES = [...TEMPLATE_CATEGORIES, "Greeting"] as const;
 
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 export type BuilderCategory = (typeof BUILDER_CATEGORIES)[number];

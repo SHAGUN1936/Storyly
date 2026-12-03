@@ -7,7 +7,7 @@ export const aboutPage: InfoPageConfig = {
   eyebrow: "About Storyly",
   metaTitle: "About",
   title: "About Storyly",
-  subtitle: "Storyly lets anyone, designer or not, create polished, animated pages for the moments that matter.",
+  subtitle: "Storyly lets anyone, designer or not, make cute, animated wishes for the people they love.",
   tabs: [
     {
       path: "",
@@ -16,22 +16,21 @@ export const aboutPage: InfoPageConfig = {
         <>
           <h2>Where we started</h2>
           <p>
-            Storyly started from a simple observation: most wedding, birthday and event invitations looked the same.
-            PDFs, forwarded messages and stock templates, with little that reflected the person sending them.
+            Storyly started from a simple observation: most wishes looked the same. A forwarded image or a copied line,
+            with little that reflected the person sending it or the person receiving it.
           </p>
           <p>
-            We saw an opportunity: the most important moments in people&apos;s lives were being shared with the most
-            basic design tools.
+            We saw an opportunity: the feelings that matter most deserve something made just for one person.
           </p>
           <h2>What we built</h2>
           <p>
-            Storyly gives anyone an animated, shareable page without needing Figma, code or a designer. Edit text in
-            place, add photos, choose a song and share with a QR code, in about a minute.
+            Storyly turns your photos and words into a single page, a flip book, a scrapbook, a little website, a video
+            or a story, without needing Figma, code or a designer. Edit in place, choose a song and send a link.
           </p>
           <h2>What we believe</h2>
           <ul>
             <li>
-              <strong>Moments deserve motion.</strong> A still image cannot fully capture an occasion; motion can.
+              <strong>Feelings deserve motion.</strong> A still image cannot say all of it; a wish that moves can.
             </li>
             <li>
               <strong>Good design should be easy.</strong> The editor should feel as simple as posting a story, not like
@@ -63,8 +62,7 @@ export const aboutPage: InfoPageConfig = {
           </ul>
           <h2>What comes next</h2>
           <p>
-            Beyond invitations, we are working on birthday recap pages, anniversary timelines, memorial sites, baby
-            announcements, RSVP management and creator monetisation that meaningfully supports independent designers.
+            More styles of wishes, and creator earnings that meaningfully support independent designers.
           </p>
         </>
       ),

@@ -19,7 +19,7 @@ export const AUTH_ITEM = {
 };
 
 const HIGHLIGHTS = [
-  "Professionally designed templates for every occasion",
+  "Flip book, scrapbook, story and video style wishes",
   "Your own link and QR code for every page",
   "Edit any time. Changes go live instantly",
 ];
@@ -50,7 +50,7 @@ export function AuthLayout({
 
         <div className="mt-16 max-w-md">
           <h2 className="font-display text-4xl leading-[1.08] font-semibold">
-            <RevealWords text="Pages people" /> <RevealWords text="remember." delay={0.2} className="text-zinc-500" />
+            <RevealWords text="Wishes people" /> <RevealWords text="replay." delay={0.2} className="text-zinc-500" />
           </h2>
           <ul className="mt-8 space-y-4">
             {HIGHLIGHTS.map((item, i) => (
@@ -72,9 +72,9 @@ export function AuthLayout({
         <div className="relative mt-auto -mb-28 h-64">
           {(
             [
-              { design: "birthday", x: -70, r: -9 },
-              { design: "couple", x: 70, r: 9 },
-              { design: "wedding", x: 0, r: 0 },
+              { design: "flipbook", x: -70, r: -9 },
+              { design: "story", x: 70, r: 9 },
+              { design: "scrapbook", x: 0, r: 0 },
             ] as const
           ).map(({ design, x, r }, i) => (
             <motion.div

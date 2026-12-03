@@ -31,10 +31,10 @@ export default function OpenGraphImage() {
       </div>
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", fontSize: 96, fontWeight: 700, letterSpacing: -3, lineHeight: 1.05 }}>
-          Pages people&nbsp;<span style={{ color: "#71717a" }}>remember.</span>
+          Wishes people&nbsp;<span style={{ color: "#71717a" }}>replay.</span>
         </div>
         <div style={{ marginTop: 28, fontSize: 32, color: "#a1a1aa", maxWidth: 900 }}>
-          Invitations, wedding websites and celebration pages, shared with one link or QR code.
+          Flip books, scrapbooks, stories and video wishes, shared with one link or QR code.
         </div>
       </div>
     </div>,

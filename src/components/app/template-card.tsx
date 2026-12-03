@@ -48,7 +48,7 @@ export function TemplateCard({ template }: { template: TemplateCardData }) {
             ) : (
               <div className="flex size-full items-center justify-center">
                 <MiniPage
-                  design={CATEGORY_DESIGNS[template.category] ?? "invite"}
+                  design={CATEGORY_DESIGNS[template.category] ?? "single"}
                   className="w-[66%] rounded-xl shadow-xl shadow-zinc-900/20"
                 />
               </div>

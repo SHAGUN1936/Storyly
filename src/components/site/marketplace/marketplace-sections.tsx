@@ -103,7 +103,7 @@ export function SellerCta() {
             </ButtonLink>
           </div>
           <div className="relative hidden h-full min-h-80 items-end justify-center gap-4 overflow-hidden pt-12 lg:flex">
-            {(["invite", "wedding", "birthday"] as const).map((design, i) => (
+            {(["story", "scrapbook", "single"] as const).map((design, i) => (
               <Parallax key={design} speed={i === 1 ? 0.18 : 0.08} className={i === 1 ? "w-44" : "w-32"}>
                 <MiniPage design={design} className="translate-y-8 rounded-xl shadow-xl shadow-zinc-900/20" />
               </Parallax>

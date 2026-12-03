@@ -1,18 +1,18 @@
-// Occasions people use Storyly for, each with a sample design, linking into the Marketplace.
+// The styles of wish people can make, each with a sample design, linking into the Marketplace.
 
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { Parallax, Reveal } from "@/components/ui/motion";
 import { Section, SectionHeader } from "@/components/ui/section";
 import { stagger } from "@/lib/utils";
-import { OCCASIONS } from "./data";
+import { WISH_STYLES } from "./data";
 import { MiniPage } from "./mini-pages";
 
 export function Occasions() {
   return (
     <Section id="templates">
       <div className="flex flex-wrap items-end justify-between gap-6">
-        <SectionHeader eyebrow="Templates" title="Made for every occasion" />
+        <SectionHeader eyebrow="Wish styles" title="Pick how your wish should feel" />
         <Reveal>
           <Link
             href="/marketplace"
@@ -28,7 +28,7 @@ export function Occasions() {
         </Reveal>
       </div>
       <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {OCCASIONS.map(({ name, text, href, design }, i) => (
+        {WISH_STYLES.map(({ name, text, href, design }, i) => (
           <Reveal key={name} delay={stagger(i % 3, 0.1)}>
             <Link href={href} className="group block">
               <div className="flex aspect-[5/4] items-center justify-center overflow-hidden rounded-3xl bg-zinc-100 transition-colors duration-300 group-hover:bg-zinc-200/70">

@@ -38,7 +38,7 @@ export function MarketplaceCard({ template, signedIn }: { template: TemplateCard
             ) : (
               <div className="flex size-full items-center justify-center">
                 <MiniPage
-                  design={CATEGORY_DESIGNS[template.category] ?? "invite"}
+                  design={CATEGORY_DESIGNS[template.category] ?? "single"}
                   className="w-[62%] rounded-xl shadow-xl shadow-zinc-900/20 transition-transform duration-500 ease-out group-hover:-translate-y-1.5 group-hover:-rotate-2"
                 />
               </div>

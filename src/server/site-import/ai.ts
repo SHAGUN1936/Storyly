@@ -44,7 +44,7 @@ Rules:
 - Inline all CSS in <style> and all JavaScript in <script>. Do not import local files; there is no build step.
 - Prefer plain HTML/CSS/JavaScript. Rebuild framework components (React, Vue, Svelte, etc.) as static markup plus small vanilla scripts for interactivity and animation.
 - Use the image URLs given in the asset list wherever the source uses those files. Keep external https links as they are.
-- Add data-storyly-slot="<short-id>" to every element a person would personalise: names, dates, headings, messages, venue, photos (<img>). Use unique, descriptive ids like "couple-names" or "hero-photo".
+- Add data-storyly-slot="<short-id>" to every element a person would personalise: names, dates, headings, messages, photos (<img>). Use unique, descriptive ids like "their-name" or "main-photo".
 - Keep it under 300 KB. Leave out code that cannot run in a static page (servers, databases, logins, payments).`;
 
 /** Converts framework source into one HTML document (long output, so it streams). */
@@ -96,7 +96,7 @@ export async function convertSourceToDocument(files: SiteFiles, assetUrls: Map<s
 }
 
 const descriptionSchema = z.object({
-  name: z.string().describe("Short template name, 2-5 words, e.g. 'Royal Wedding Invite'"),
+  name: z.string().describe("Short template name, 2-5 words, e.g. 'Birthday Scrapbook'"),
   category: z.enum(TEMPLATE_CATEGORIES),
   description: z.string().describe("One or two sentences describing the template for users"),
   slots: z.array(
@@ -104,7 +104,7 @@ const descriptionSchema = z.object({
       id: z.string(),
       label: z
         .string()
-        .describe("What a user fills in here, 1-4 words, e.g. 'Couple names', 'Wedding date', 'Hero photo'"),
+        .describe("What a user fills in here, 1-4 words, e.g. 'Their name', 'Birthday date', 'Main photo'"),
       keep: z.boolean().describe("false for text users would never change (menu labels, copyright, button words)"),
     }),
   ),
@@ -127,7 +127,7 @@ export async function describeTemplate(title: string, slots: Slot[]): Promise<Te
       messages: [
         {
           role: "user",
-          content: `This is a page template for personal occasions (invitations, wedding pages, birthdays). Page title: "${title}".
+          content: `This is a template for a cute personal wish (a single page, flip book, scrapbook, website, video or story). Page title: "${title}".
 Its editable parts are listed below. Suggest the template's name, category and description, and give every part a short label saying what a user would put there. Mark parts users would not personalise with keep=false.
 
 ${list}`,

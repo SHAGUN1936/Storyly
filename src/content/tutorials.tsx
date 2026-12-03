@@ -45,7 +45,7 @@ export const tutorialsPage: InfoPageConfig = {
           <p>Add pages from the Pages panel. Pages advance as a slideshow for viewers, with timing set per page.</p>
           <h2>Scheduled reveals</h2>
           <p>
-            Hide a story until a specific date and time, which works well for surprise invitations. Visitors see a
+            Hide a story until a specific date and time, which works well for birthday surprises. Visitors see a
             countdown until the reveal.
           </p>
           <h2>Custom theme overrides</h2>

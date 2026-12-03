@@ -23,9 +23,9 @@ const TONES = [
 function ChooseVisual() {
   return (
     <div className="relative flex h-full items-center justify-center">
-      <MiniPage design="birthday" className="absolute w-[34%] -translate-x-[70%] -rotate-8 rounded-xl shadow-xl" />
-      <MiniPage design="couple" className="absolute w-[34%] translate-x-[70%] rotate-8 rounded-xl shadow-xl" />
-      <MiniPage design="wedding" className="relative z-10 w-[40%] rounded-xl shadow-2xl ring-2 ring-zinc-900" />
+      <MiniPage design="flipbook" className="absolute w-[34%] -translate-x-[70%] -rotate-8 rounded-xl shadow-xl" />
+      <MiniPage design="story" className="absolute w-[34%] translate-x-[70%] rotate-8 rounded-xl shadow-xl" />
+      <MiniPage design="scrapbook" className="relative z-10 w-[40%] rounded-xl shadow-2xl ring-2 ring-zinc-900" />
     </div>
   );
 }
@@ -34,7 +34,7 @@ function EditVisual() {
   return (
     <div className="relative flex h-full items-center justify-center">
       <div className="relative w-[46%]">
-        <MiniPage design="wedding" className="rounded-xl shadow-2xl" />
+        <MiniPage design="scrapbook" className="rounded-xl shadow-2xl" />
         <span className="absolute top-[34%] left-[6%] h-[12%] w-[88%] outline-2 outline-white" />
         <span className="absolute top-[33%] left-[6%] -translate-y-full rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-zinc-900">
           Heading
@@ -91,7 +91,7 @@ function TouchesVisual() {
         </div>
       </div>
       <div className="w-[30%] rounded-[1.6rem] bg-zinc-950 p-1.5 shadow-2xl">
-        <MiniPage design="anniversary" className="aspect-[9/17] rounded-[1.2rem]" />
+        <MiniPage design="video" className="aspect-[9/17] rounded-[1.2rem]" />
       </div>
     </div>
   );
@@ -102,11 +102,11 @@ function ShareVisual({ qrSvg }: { qrSvg: string }) {
     <div className="flex h-full items-center justify-center gap-6">
       <div className="w-60 space-y-2">
         <div className="rounded-2xl rounded-bl-sm bg-zinc-700 p-3 text-sm text-white">
-          You&apos;re invited! Open our page 💌
+          I made you something 💌
           <div className="mt-2 overflow-hidden rounded-xl bg-white text-zinc-900">
-            <MiniPage design="wedding" className="aspect-[16/9]" />
+            <MiniPage design="scrapbook" className="aspect-[16/9]" />
             <p className="flex items-center gap-1.5 px-3 py-2 text-xs text-zinc-500">
-              <Link2 size={12} aria-hidden /> storyly.app/our-day
+              <Link2 size={12} aria-hidden /> storyly.app/for-you
             </p>
           </div>
         </div>

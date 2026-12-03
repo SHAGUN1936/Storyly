@@ -2,9 +2,9 @@
 
 export const siteConfig = {
   name: "Storyly",
-  tagline: "Beautiful pages for life's big moments",
+  tagline: "Cute wishes people keep",
   description:
-    "Create elegant invitations, wedding websites and celebration pages from professionally designed templates, then share them with a link or QR code.",
+    "Make cute, animated wishes: single pages, flip books, scrapbooks, mini websites, video and story-style wishes. Add your photos, words and music, then share with a link or QR code.",
   supportEmail: "agrawalvishal617@gmail.com",
 };
 

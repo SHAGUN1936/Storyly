@@ -33,13 +33,13 @@ export function Hero({ cta }: { cta: { href: string; label: string } }) {
             </Link>
           </Reveal>
           <h1 className="mx-auto mt-8 max-w-5xl font-display text-5xl leading-[1.02] font-semibold text-balance sm:text-7xl lg:text-[88px]">
-            <RevealWords text="Pages people" delay={0.05} />{" "}
-            <RevealWords text="remember." delay={0.25} className="text-zinc-500" />
+            <RevealWords text="Wishes people" delay={0.05} />{" "}
+            <RevealWords text="replay." delay={0.25} className="text-zinc-500" />
           </h1>
           <Reveal onLoad delay={0.16}>
             <p className="mx-auto mt-7 max-w-2xl text-lg leading-8 text-zinc-400">
-              Invitations, wedding websites and celebration pages. Pick a design, make it yours with your photos, words
-              and music, and share it with one link or QR code.
+              Cute single-page wishes, flip books, scrapbooks, mini websites, videos and stories. Add your photos, words
+              and music, and send it with one link or QR code.
             </p>
           </Reveal>
           <Reveal onLoad delay={0.24}>

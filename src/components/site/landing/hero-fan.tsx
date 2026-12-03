@@ -10,11 +10,11 @@ import { MiniPage, type MiniDesign } from "./mini-pages";
 
 /** Left to right: design, sideways shift (% of a card), tilt, and whether phones show it. */
 const FAN: Array<{ design: MiniDesign; x: number; rotate: number; phone: boolean }> = [
-  { design: "anniversary", x: -128, rotate: -14, phone: false },
-  { design: "birthday", x: -66, rotate: -7, phone: true },
-  { design: "wedding", x: 0, rotate: 0, phone: true },
-  { design: "invite", x: 66, rotate: 7, phone: true },
-  { design: "thanks", x: 128, rotate: 14, phone: false },
+  { design: "website", x: -128, rotate: -14, phone: false },
+  { design: "flipbook", x: -66, rotate: -7, phone: true },
+  { design: "scrapbook", x: 0, rotate: 0, phone: true },
+  { design: "story", x: 66, rotate: 7, phone: true },
+  { design: "video", x: 128, rotate: 14, phone: false },
 ];
 
 export function HeroFan() {

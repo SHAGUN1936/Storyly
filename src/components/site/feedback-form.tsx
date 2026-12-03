@@ -156,7 +156,7 @@ export function FeedbackForm({ defaultKind = "story", context }: FeedbackFormPro
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Our wedding invitation"
+              placeholder="e.g. A birthday scrapbook for my best friend"
             />
           </Field>
         )}

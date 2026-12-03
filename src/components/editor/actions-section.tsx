@@ -280,7 +280,7 @@ export function SmartSection({ el }: { el: HTMLElement }) {
           />
         </Row>
         <Hint>
-          Guests fill it in and press send: their answers open as a ready-to-send{" "}
+          Visitors fill it in and press send: their answers open as a ready-to-send{" "}
           {kind === "email" ? "email" : "WhatsApp message"} to you. Each field&apos;s name is its label.
         </Hint>
       </PanelSection>
