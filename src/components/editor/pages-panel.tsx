@@ -1,7 +1,8 @@
 "use client";
 
 // Pages and popups of the template: add, open, rename, reorder, duplicate, delete.
-// The first page is the one visitors see first ("Home").
+// The first page is the one visitors see first ("Home"). Here you also choose how the pages follow each other
+// (story, video, flip book…) and set up the page you are on.
 
 import { ArrowDown, ArrowUp, Copy, File, Home, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -14,10 +15,13 @@ import {
   listPopups,
   makeHome,
   movePage,
-  NAME_ATTR,
   removePart,
+  renamePart,
   type Part,
 } from "@/lib/editor/pages";
+import { PAGE_LAYOUTS } from "@/lib/editor/page-layouts";
+import { MODE_ATTR } from "@/lib/editor/story";
+import { PageSetup, StoryModePicker } from "./story-settings";
 import { cn } from "@/lib/utils";
 import { IconButton, PanelSection } from "./controls";
 import { useEditor } from "./editor-context";
@@ -26,6 +30,7 @@ export function PagesPanel() {
   const { doc, view, setView, commit } = useEditor();
   const [renaming, setRenaming] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState<Part | null>(null);
+  const [adding, setAdding] = useState(false);
   if (!doc) return null;
 
   const pages = listPages(doc);
@@ -58,7 +63,7 @@ export function PagesPanel() {
               onBlur={(e) => {
                 const name = e.target.value.trim().slice(0, 40);
                 setRenaming(null);
-                if (name && name !== part.name) run(() => part.el.setAttribute(NAME_ATTR, name));
+                if (name && name !== part.name) run(() => renamePart(part.el, name));
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") (e.target as HTMLInputElement).blur();
@@ -125,17 +130,14 @@ export function PagesPanel() {
 
   return (
     <div>
+      <PanelSection title="How the pages move">
+        <StoryModePicker />
+      </PanelSection>
+
       <PanelSection
         title={`Pages (${Math.max(pages.length, 1)})`}
         action={
-          <IconButton
-            label="Add page"
-            className="size-7"
-            onClick={() => {
-              const page = addPage(doc, `Page ${Math.max(pages.length, 1) + 1}`);
-              run(() => {}, { page: page.getAttribute("data-storyly-page") });
-            }}
-          >
+          <IconButton label="Add page" className="size-7" onClick={() => setAdding((v) => !v)}>
             <Plus size={15} />
           </IconButton>
         }
@@ -148,6 +150,36 @@ export function PagesPanel() {
             <strong className="font-medium text-zinc-700">Home</strong>.
           </p>
         )}
+        <button
+          type="button"
+          aria-expanded={adding}
+          onClick={() => setAdding((v) => !v)}
+          className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800"
+        >
+          <Plus size={14} aria-hidden /> {adding ? "Close the page list" : "Add a page"}
+        </button>
+        {adding && (
+          <div className="grid grid-cols-2 gap-1.5">
+            {PAGE_LAYOUTS.map((layout) => (
+              <button
+                key={layout.id}
+                type="button"
+                onClick={() => {
+                  const taken = new Set(pages.map((p) => p.name));
+                  let name = layout.label;
+                  for (let n = 2; taken.has(name); n++) name = `${layout.label} ${n}`;
+                  const page = addPage(doc, name, layout.id, currentPage?.el);
+                  setAdding(false);
+                  run(() => {}, { page: page.getAttribute("data-storyly-page") });
+                }}
+                className="rounded-lg border border-zinc-200 bg-white p-2 text-left hover:border-zinc-900"
+              >
+                <span className="block text-xs font-medium text-zinc-900">{layout.label}</span>
+                <span className="mt-0.5 block text-[10px] leading-3.5 text-zinc-500">{layout.hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {pages.length > 1 && currentPage && currentPage !== pages[0] && (
           <button
             type="button"
@@ -157,10 +189,21 @@ export function PagesPanel() {
             Make “{currentPage.name}” the home page
           </button>
         )}
+        {doc.body.getAttribute(MODE_ATTR) === "scroll" && (
+          <p className="text-[11px] leading-4 text-zinc-500">
+            Visitors scroll through all pages. The canvas shows one at a time.
+          </p>
+        )}
         <p className="mt-3 text-[11px] leading-4 text-zinc-400">
           Link to a page from any button: select it, then Inspector → On click → Go to page.
         </p>
       </PanelSection>
+
+      {currentPage && !view.popup && (
+        <PanelSection title={`This page: ${currentPage.name}`}>
+          <PageSetup key={currentPage.id} page={currentPage.el} />
+        </PanelSection>
+      )}
 
       <PanelSection
         title={`Popups (${popups.length})`}

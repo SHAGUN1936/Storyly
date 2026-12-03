@@ -1,7 +1,7 @@
 "use client";
 
 // "Share with us" form: pick a kind (story, bug, feature, general), write a message, rate Storyly.
-// Shown on the /stories/share page.
+// Shown on the /stories (Feedback) page.
 // Submissions are saved on the server (see app/(site)/_actions/feedback.ts) and read in Admin → Feedback.
 
 import { Bug, CircleCheck, Lightbulb, MessageSquare, PenLine, Star, type LucideIcon } from "lucide-react";
@@ -36,11 +36,11 @@ const BODY_PLACEHOLDER: Record<FeedbackKind, string> = {
 
 export type FeedbackFormProps = {
   defaultKind?: FeedbackKind;
-  /** Saved with the message so admins know where it came from, e.g. "From the Customer Stories page". */
+  /** Saved with the message so admins know where it came from, e.g. "From the Feedback page". */
   context?: string;
 };
 
-export function FeedbackForm({ defaultKind = "story", context }: FeedbackFormProps) {
+export function FeedbackForm({ defaultKind = "general", context }: FeedbackFormProps) {
   const id = useId();
   const [kind, setKind] = useState<FeedbackKind>(defaultKind);
   const [name, setName] = useState("");

@@ -3,8 +3,8 @@
 // Previewing and using a template, in popups over the page that lists the templates:
 //   Preview   the template on every device, full screen
 //   Use       who it is for (becomes the link and QR code) and its date, then
-//               the page opens in the simple editor, where pressing something changes it.
-//               Admins confirm the name first: their page is created, so its whole design can be changed
+//               the page opens in the simple editor, where pressing something changes its details.
+//               It is the same for everyone, admins included: designs are changed only in the template editor
 //
 //   const { open, popup } = useTemplatePopup(template, signedIn);
 //   <button onClick={() => open("preview")}>Preview</button> … {popup}
@@ -14,9 +14,7 @@ import { Clock, PenLine, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { createMySitePage } from "@/app/(app)/(user)/_actions/pages";
 import { openTemplate, type OpenedTemplate } from "@/app/(app)/(user)/_actions/templates";
-import { ConfirmNameDialog } from "@/components/app/confirm-name-dialog";
 import { PreviewDialog } from "@/components/app/live-preview";
 import { PagePartsEditor } from "@/components/page-editor/editors";
 import { Button } from "@/components/ui/button";
@@ -165,28 +163,14 @@ function UseTemplate({
   structure,
   shareBase,
   mailReady,
-  fullEditor,
   onClose,
 }: OpenedTemplate & { template: TemplateCardData; structure: SiteStructure; onClose: () => void }) {
-  const router = useRouter();
   const [step, setStep] = useState<"name" | "details">("name");
   const [name, setName] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [error, setError] = useState("");
-  const [confirming, setConfirming] = useState(false);
-  const [creating, setCreating] = useState(false);
   const defaults = useDefaults(structure);
   const slug = nameSlug(name);
-
-  async function createAndOpenEditor() {
-    setCreating(true);
-    const result = await createMySitePage(template.id, { name, eventDate, values: {} });
-    // Stays busy while the editor opens, so a second click can't create another page
-    if (result.ok) return router.push(`/editor/page/${result.id}`);
-    setCreating(false);
-    setConfirming(false);
-    setError(result.message);
-  }
 
   if (step === "details") {
     return (
@@ -202,16 +186,14 @@ function UseTemplate({
   }
 
   return (
-    <Popup title={`Use ${template.name}`} onClose={onClose} locked={confirming}>
+    <Popup title={`Use ${template.name}`} onClose={onClose}>
       <form
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           const found = nameProblem(name) ?? eventDateProblem(eventDate);
           setError(found ?? "");
-          if (found) return;
-          if (fullEditor) setConfirming(true);
-          else setStep("details");
+          if (!found) setStep("details");
         }}
       >
         <p className="text-sm leading-6 text-zinc-600">
@@ -258,14 +240,6 @@ function UseTemplate({
           <Button type="submit">Continue</Button>
         </div>
       </form>
-      <ConfirmNameDialog
-        open={confirming}
-        name={cleanName(name)}
-        eventDate={eventDate}
-        busy={creating}
-        onConfirm={createAndOpenEditor}
-        onCancel={() => setConfirming(false)}
-      />
     </Popup>
   );
 }
@@ -274,18 +248,7 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]';
 
 /** A dialog box. */
-function Popup({
-  title,
-  locked,
-  onClose,
-  children,
-}: {
-  title: string;
-  /** Another dialog is open on top, so Escape and clicks outside belong to that one. */
-  locked?: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
+function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
 
@@ -299,7 +262,7 @@ function Popup({
       onPointerDown={(e) => {
         // With the calendar open, a click outside only closes the calendar
         const calendar = document.querySelector('[role="grid"], [data-popover]');
-        if (e.target === e.currentTarget && !locked && !calendar) onClose();
+        if (e.target === e.currentTarget && !calendar) onClose();
       }}
     >
       <div
@@ -311,7 +274,7 @@ function Popup({
         onKeyDown={(e) => {
           // The calendar and other dialogs are portals: their keys arrive here too, but are not for this box
           if (!box.current?.contains(e.target as Node)) return;
-          if (e.key === "Escape" && !locked) onClose();
+          if (e.key === "Escape") onClose();
           if (e.key !== "Tab") return;
           const stops = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent);
           const [first, last] = [stops[0], stops[stops.length - 1]];
@@ -331,7 +294,6 @@ function Popup({
           <button
             type="button"
             onClick={onClose}
-            disabled={locked}
             aria-label="Close"
             className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
           >

@@ -6,11 +6,9 @@
 import {
   FileText,
   HelpCircle,
-  Hash,
   Inbox,
   LayoutDashboard,
   LayoutTemplate,
-  MessageSquareQuote,
   Settings,
   Users,
 } from "lucide-react";
@@ -24,8 +22,6 @@ const SECTIONS = [
     title: "Website",
     items: [
       { label: "FAQs", href: "/admin/website/faqs", icon: HelpCircle },
-      { label: "Testimonials", href: "/admin/website/testimonials", icon: MessageSquareQuote },
-      { label: "Numbers", href: "/admin/website/numbers", icon: Hash },
       { label: "Feedback", href: "/admin/feedback", icon: Inbox },
     ],
   },
@@ -34,7 +30,7 @@ const SECTIONS = [
     items: [
       { label: "Templates", href: "/admin/templates", icon: LayoutTemplate },
       { label: "Pages", href: "/admin/pages", icon: FileText },
-      { label: "Users", href: "/admin/users", icon: Users },
+      { label: "Users and roles", href: "/admin/users", icon: Users },
     ],
   },
   { title: "", items: [{ label: "Settings", href: "/admin/settings", icon: Settings }] },

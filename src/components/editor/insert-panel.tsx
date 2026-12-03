@@ -4,9 +4,9 @@
 
 import {
   AtSign,
-  ClipboardList,
+  Camera,
   GitCommitVertical,
-  HelpCircle,
+  Mail,
   Music,
   Columns2,
   Columns3,
@@ -18,15 +18,18 @@ import {
   List,
   type LucideIcon,
   MapPin,
-  MessageCircle,
   Minus,
   MousePointerClick,
   MoveVertical,
+  PartyPopper,
+  PenLine,
   PlaySquare,
   Quote,
   RectangleHorizontal,
   Rows3,
-  CalendarDays,
+  Smile,
+  Sparkles,
+  StickyNote,
   Timer,
   Type,
 } from "lucide-react";
@@ -37,9 +40,15 @@ import { PanelSection } from "./controls";
 import { useEditor } from "./editor-context";
 
 export const BLOCK_ICONS: Record<string, LucideIcon> = {
-  "rsvp-form": ClipboardList,
+  polaroid: Camera,
+  "photo-pair": Images,
+  sticky: StickyNote,
+  letter: Mail,
+  reveal: Sparkles,
+  celebrate: PartyPopper,
+  "big-emoji": Smile,
+  signature: PenLine,
   music: Music,
-  faq: HelpCircle,
   timeline: GitCommitVertical,
   social: AtSign,
   heading: Heading1,
@@ -57,14 +66,12 @@ export const BLOCK_ICONS: Record<string, LucideIcon> = {
   card: RectangleHorizontal,
   "image-text": LayoutPanelLeft,
   countdown: Timer,
-  event: CalendarDays,
   map: MapPin,
   video: PlaySquare,
   gallery: Images,
-  rsvp: MessageCircle,
 };
 
-const GROUPS: BlockGroup[] = ["Basics", "Layout", "Smart"];
+const GROUPS: BlockGroup[] = ["Wishes", "Basics", "Layout", "Smart"];
 
 export function InsertPanel() {
   const { insertHtml, openMusic } = useEditor();

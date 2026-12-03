@@ -12,6 +12,7 @@ import type { AuthUser } from "@/components/auth/auth-provider";
 import { StorylyLogo } from "@/components/brand/logo";
 import { Container } from "@/components/ui/section";
 import { cn, firstName } from "@/lib/utils";
+import { isAdmin } from "@/lib/roles";
 
 const NAV = [
   { label: "Studio", href: "/studio" },
@@ -104,7 +105,7 @@ function AccountMenu({ user }: { user: AuthUser }) {
             <Link href="/receipts" role="menuitem" className={item}>
               <Receipt size={16} aria-hidden /> Receipts
             </Link>
-            {user.role === "admin" && (
+            {isAdmin(user.role) && (
               <Link href="/admin" role="menuitem" className={item}>
                 <Shield size={16} aria-hidden /> Admin panel
               </Link>

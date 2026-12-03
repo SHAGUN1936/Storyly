@@ -3,6 +3,7 @@
 // Everything is tagged with a data-storyly-* attribute so it is added only once.
 
 import { pauseScript } from "./dom";
+import { MODE_ATTR, STORY_CSS, STORY_JS } from "./story";
 
 export const ANIMATIONS = [
   { id: "fade", label: "Fade in" },
@@ -155,6 +156,7 @@ ${ANIMATIONS.filter((a) => "loop" in a && !["float", "pulse"].includes(a.id))
 [data-storyly-popup-style="zoom"].sl-open>[data-storyly-popup-box]{animation-name:sl-zoom-far}
 [data-storyly-popup-box]{position:relative;max-height:calc(100vh - 48px);overflow:auto}
 @media (prefers-reduced-motion:reduce){.sl-page-in,[data-storyly-popup].sl-open,[data-storyly-popup].sl-open>[data-storyly-popup-box]{animation:none!important}}
+${STORY_CSS}
 `.trim();
 
 /**
@@ -174,16 +176,28 @@ ${ANIMATIONS.filter((a) => "loop" in a && !["float", "pulse"].includes(a.id))
 const SITE_JS = `
 (function () {
   var pages = [].slice.call(document.querySelectorAll("[data-storyly-page]"));
+  var opened = false;
   function showPage(id) {
     if (!pages.length) return;
     var next = pages.filter(function (p) { return p.getAttribute("data-storyly-page") === id; })[0] || pages[0];
+    // One long scroll: every page stays, and "go to page" scrolls to it
+    if (document.body.getAttribute("data-storyly-mode") === "scroll") {
+      pages.forEach(function (p) { p.hidden = false; });
+      closePopups();
+      if (opened) next.scrollIntoView({ behavior: "smooth", block: "start" });
+      opened = true;
+      return;
+    }
     pages.forEach(function (p) { p.hidden = p !== next; });
     next.classList.remove("sl-page-in");
     void next.offsetWidth;
     next.classList.add("sl-page-in");
     closePopups();
     window.scrollTo(0, 0);
+    document.dispatchEvent(new CustomEvent("storyly:page"));
   }
+  // The story script (see story.ts) turns pages through this
+  window.storylyShow = showPage;
   function linkFor(action, target) {
     if (!target) return "";
     if (action === "link") return target;
@@ -374,7 +388,8 @@ const SITE_JS = `
   // Music: a play / pause button. The link can say which part to loop and how loud (see lib/song)
   [].forEach.call(document.querySelectorAll("[data-storyly-music]"), function (button) {
     var link = (button.getAttribute("data-storyly-music") || "").split("#");
-    if (!link[0]) return;
+    // A button without a song would do nothing
+    if (!link[0]) { button.style.display = "none"; return; }
     var info = new URLSearchParams(link[1] || ""), part = (info.get("t") || "").split(",");
     var start = +part[0] || 0, end = +part[1] || 0, audio = new Audio(link[0]);
     audio.volume = Math.min(1, Math.max(0, (+info.get("v") || 100) / 100));
@@ -455,6 +470,21 @@ export function ensureFont(doc: Document, family: string) {
   });
 }
 
+/** The runtime of a page written outside the editor (see new-story.ts): the same style and scripts. */
+export function runtimeMarkup({ story, countdown }: { story: boolean; countdown: boolean }) {
+  const script = (name: string, code: string) => `<script data-storyly-runtime="${name}">${code}</script>`;
+  return {
+    style: `<style data-storyly-runtime="">${RUNTIME_CSS}</style>`,
+    scripts: [
+      countdown && script("countdown", COUNTDOWN_JS),
+      script("site", SITE_JS),
+      story && script("story", STORY_JS),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}
+
 /** Adds (or updates) one of the page's own scripts. The editor itself never runs them. */
 function ensureScript(doc: Document, name: string, code: string) {
   let script = doc.querySelector(`script[data-storyly-runtime="${name}"]`);
@@ -473,12 +503,16 @@ export function ensureCountdownScript(doc: Document) {
   ensureScript(doc, "countdown", COUNTDOWN_JS);
 }
 
-/** The script behind pages, popups and click actions. Added when the page uses any of them. */
+/** The scripts behind pages, popups, click actions and story modes. Added when the page uses any of them. */
 export function ensureSiteScript(doc: Document) {
   const used = doc.querySelector(
     "[data-storyly-page], [data-storyly-popup], [data-storyly-action], [data-storyly-form], [data-storyly-music], [data-storyly-burst], [data-storyly-text], [data-storyly-anim-on='click']",
   );
-  const script = doc.querySelector('script[data-storyly-runtime="site"]');
+  const mode = doc.body.getAttribute(MODE_ATTR);
+  const driven = !!mode && mode !== "scroll";
+  if (!driven) doc.querySelector('script[data-storyly-runtime="story"]')?.remove();
   if (used) ensureScript(doc, "site", SITE_JS);
-  else script?.remove();
+  else doc.querySelector('script[data-storyly-runtime="site"]')?.remove();
+  // After the site script, which it works with
+  if (used && driven) ensureScript(doc, "story", STORY_JS);
 }

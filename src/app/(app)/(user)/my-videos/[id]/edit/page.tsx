@@ -1,7 +1,7 @@
 import { ArrowLeft, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { sharePath } from "@/config/site";
 import { AppPage } from "@/components/app/app-page";
 import { PagePartsEditor } from "@/components/page-editor/editors";
@@ -29,8 +29,6 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
   const customizations = isJsonObject(page.customizations) ? page.customizations : {};
   const structure: unknown = customizations.structureSnapshot;
   if (!isSiteStructure(structure) || page.status !== "completed") notFound();
-  // Admins can change the whole design. Once locked they stay here, like everyone else.
-  if (user.role === "admin" && canEditPage(page)) redirect(`/editor/page/${page.id}`);
 
   const saved = isJsonObject(customizations.slots) ? customizations.slots : {};
   const values = Object.fromEntries(

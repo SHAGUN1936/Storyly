@@ -26,7 +26,7 @@ export default async function AdminFeedbackPage() {
         <EmptyState
           icon={<MessageSquare />}
           title="Nothing yet"
-          text="Messages sent from the “Share your story” form will appear here."
+          text="Messages sent from the website’s feedback form will appear here."
         />
       ) : (
         <div className="space-y-4">

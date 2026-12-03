@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "./db";
 import { SESSION_COOKIE, SESSION_DAYS, readSession, signSession } from "./session";
+import { isAdmin } from "./roles";
 
 export function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
@@ -72,11 +73,11 @@ export async function requireUser() {
 /** Use at the top of admin pages. Non-admins go back to their studio. */
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "admin") redirect("/studio");
+  if (!isAdmin(user.role)) redirect("/studio");
   return user;
 }
 
 /** Builders and admins can publish their own templates. */
 export function canBuild(user: { role: string } | null | undefined) {
-  return user?.role === "builder" || user?.role === "admin";
+  return user?.role === "builder" || isAdmin(user?.role);
 }

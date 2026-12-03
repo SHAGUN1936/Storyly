@@ -1,6 +1,5 @@
-// Website copy that admins edit in Admin → Website: FAQs, testimonials, headline numbers, business details.
-// FAQs have starting content (real policy answers). Testimonials and numbers start empty and their
-// home page sections stay hidden until an admin adds real ones.
+// Website copy that admins edit in Admin → Website: FAQs, business details.
+// FAQs have starting content (real policy answers).
 
 import "server-only";
 import { cache } from "react";
@@ -42,10 +41,6 @@ export const DEFAULT_FAQS = [
   },
 ];
 
-/** No built-in testimonials or numbers: the home page only shows the ones an admin adds. */
-export const DEFAULT_TESTIMONIALS: Array<{ name: string; role: string; quote: string }> = [];
-export const DEFAULT_STATS: Array<{ label: string; value: number; suffix: string }> = [];
-
 export const DEFAULT_SETTINGS = {
   supportEmail: siteConfig.supportEmail,
   phone: "",
@@ -77,12 +72,6 @@ const byOrder = { orderBy: [{ order: "asc" as const }, { createdAt: "asc" as con
 export const getFaqs = cache(() =>
   withFallback(() => db.faq.findMany({ where: { published: true }, ...byOrder }), DEFAULT_FAQS),
 );
-
-export const getTestimonials = cache(() =>
-  withFallback(() => db.testimonial.findMany({ where: { published: true }, ...byOrder }), DEFAULT_TESTIMONIALS),
-);
-
-export const getStats = cache(() => withFallback(() => db.siteStat.findMany(byOrder), DEFAULT_STATS));
 
 export const getSiteSettings = cache(async (): Promise<SiteSettingsData> => {
   try {

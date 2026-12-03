@@ -1,4 +1,4 @@
-// Layout for the tabbed info pages (About, Privacy, Terms, Contact, Help, Tutorials, Stories).
+// Layout for the tabbed info pages (About, Privacy, Terms, Contact, Help, Tutorials, Feedback).
 // A page file only defines its copy:
 //
 //   const about: InfoPageConfig = {

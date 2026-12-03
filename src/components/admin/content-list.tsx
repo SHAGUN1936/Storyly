@@ -1,5 +1,5 @@
 // A list of editable items with an "Add" form on top. Each item is its own small form
-// with Save and Delete. Used by the FAQs, Testimonials and Numbers admin pages.
+// with Save and Delete. Used by the FAQs admin page.
 
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Card } from "@/components/ui/card";

@@ -96,7 +96,7 @@ export function TemplateBrowser({ templates }: { templates: TemplateCardData[] }
           text={templates.length ? "Try another category or clear your search." : "New templates are on their way."}
         />
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7">
           {visible.map((t, i) => (
             <Reveal key={`${t.sourceType}-${t.id}`} delay={stagger(i % 5, 0.06)}>
               <TemplateCard template={t} />

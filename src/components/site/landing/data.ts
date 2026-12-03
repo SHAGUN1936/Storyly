@@ -1,4 +1,4 @@
-// Fixed copy for the landing page sections. (FAQs, testimonials and numbers are edited in Admin → Website.)
+// Fixed copy for the landing page sections. (FAQs are edited in Admin → Website.)
 
 import type { MiniDesign } from "./mini-pages";
 

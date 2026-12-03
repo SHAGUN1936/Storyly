@@ -4,8 +4,6 @@ import { Features } from "@/components/site/landing/features";
 import { Hero } from "@/components/site/landing/hero";
 import { HowItWorks } from "@/components/site/landing/how-it-works";
 import { Occasions } from "@/components/site/landing/occasions";
-import { StatsStrip } from "@/components/site/landing/stats-strip";
-import { Testimonials } from "@/components/site/landing/testimonials";
 import { getCurrentUser } from "@/lib/auth";
 
 export default async function HomePage() {
@@ -16,12 +14,10 @@ export default async function HomePage() {
   return (
     <>
       <Hero cta={cta} />
-      <StatsStrip />
       <EditorShowcase />
       <Features />
       <HowItWorks />
       <Occasions />
-      <Testimonials />
       <Faq />
     </>
   );

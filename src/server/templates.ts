@@ -10,6 +10,7 @@ import { HttpError } from "@/lib/http";
 import { normalizeTemplateStructure } from "@/lib/structure";
 import { isSiteStructure, readSlots, type SiteStructure } from "@/lib/site-template";
 import type { adminTemplateSchema, builderTemplateSchema, builderTemplateUpdateSchema } from "@/lib/validators";
+import { isAdmin } from "@/lib/roles";
 
 export type TemplateSourceType = "Template" | "BuilderTemplate";
 
@@ -58,7 +59,7 @@ export async function getTemplate(id: string, sourceType: TemplateSourceType, vi
   }
   const template = await db.template.findUnique({ where: { id } });
   if (!template) throw new HttpError(404, "Website not found");
-  if (!template.published && viewer?.role !== "admin") throw new HttpError(403, "This website is not available");
+  if (!template.published && !isAdmin(viewer?.role)) throw new HttpError(403, "This website is not available");
   return { ...template, sourceType };
 }
 
@@ -141,6 +142,30 @@ export async function deleteTemplate(id: string) {
   await db.template.delete({ where: { id } });
 }
 
+export async function setTemplateCategory(id: string, category: string) {
+  await findTemplateOrThrow(id);
+  return db.template.update({ where: { id }, data: { category } });
+}
+
+/** A copy as a new draft, with the same design. */
+export async function duplicateTemplate(id: string, adminId: string) {
+  const source = await db.template.findUnique({ where: { id } });
+  if (!source) throw new HttpError(404, "Template not found");
+  return db.template.create({
+    data: {
+      name: `${source.name.slice(0, 53)} (copy)`,
+      category: source.category,
+      description: source.description,
+      thumbnailUrl: source.thumbnailUrl,
+      previewVideoUrl: source.previewVideoUrl,
+      duration: source.duration,
+      structure: (source.structure ?? {}) as Prisma.InputJsonValue,
+      published: false,
+      createdById: adminId,
+    },
+  });
+}
+
 async function findTemplateOrThrow(id: string) {
   const template = await db.template.findUnique({ where: { id }, select: { id: true } });
   if (!template) throw new HttpError(404, "Website not found");
@@ -158,7 +183,7 @@ async function ownedBuilderTemplate(id: string, user: SessionUser) {
   requireBuilder(user);
   const template = await db.builderTemplate.findUnique({ where: { id } });
   if (!template) throw new HttpError(404, "Template not found");
-  if (template.builderId !== user.id && user.role !== "admin") throw new HttpError(403, "Not your template");
+  if (template.builderId !== user.id && !isAdmin(user.role)) throw new HttpError(403, "Not your template");
   return template;
 }
 

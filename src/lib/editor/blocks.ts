@@ -1,7 +1,8 @@
 // Blocks that can be added to a page from the editor's Insert panel.
 // Plain HTML with inline styles, so they look right inside any template and keep the page's fonts.
+// An element marked data-sl-part="Label" becomes a part users can change, and "{key}" a name of its own.
 
-export type BlockGroup = "Basics" | "Layout" | "Smart";
+export type BlockGroup = "Wishes" | "Basics" | "Layout" | "Smart";
 
 export type Block = {
   id: string;
@@ -13,16 +14,20 @@ export type Block = {
 };
 
 /** Grey "Photo" placeholder until an image is chosen. */
-const IMAGE =
+export const BLOCK_IMAGE =
   "data:image/svg+xml," +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="#e4e4e7"/><path d="M520 470l70-90 60 70 40-45 90 105H520z" fill="#a1a1aa"/><circle cx="560" cy="350" r="28" fill="#a1a1aa"/></svg>`,
   );
 
-const INPUT =
-  "padding:12px 14px;border:1px solid rgba(0,0,0,.18);border-radius:12px;font:inherit;background:#fff;color:#111";
-const field = (name: string, placeholder: string, type = "text") =>
-  `<label style="display:grid;gap:6px;font-size:14px">${name}<input name="${name}" type="${type}" placeholder="${placeholder}" style="${INPUT}"></label>`;
+const IMAGE = BLOCK_IMAGE;
+
+const PILL =
+  "display:inline-block;padding:15px 30px;border:0;border-radius:999px;background:var(--sl-accent,#e0567a);color:var(--sl-on,#fff);font-family:inherit;font-size:16px;font-weight:600;cursor:pointer";
+const PAPER =
+  "background:var(--sl-card,#fff);color:var(--sl-card-ink,#2b2024);box-shadow:0 16px 36px rgba(60,20,40,.16)";
+const polaroid = (tilt: number) =>
+  `<figure style="margin:0;width:min(220px,64vw);padding:10px 10px 12px;rotate:${tilt}deg;${PAPER}"><img data-sl-part="Photo" src="${IMAGE}" alt="Photo" style="display:block;width:100%;aspect-ratio:1;object-fit:cover"><figcaption data-sl-part="Caption" style="margin-top:10px;text-align:center;font-family:'Caveat',cursive;font-size:23px">That day</figcaption></figure>`;
 
 const box = (inner: string, style = "") =>
   `<div style="padding:24px;border:1px solid rgba(0,0,0,.1);border-radius:16px;${style}">${inner}</div>`;
@@ -38,22 +43,70 @@ const countdownUnit = (label: string) =>
 
 export const BLOCKS: Block[] = [
   {
+    id: "polaroid",
+    label: "Polaroid",
+    group: "Wishes",
+    html: `<div style="display:flex;justify-content:center;margin:24px auto">${polaroid(-3)}</div>`,
+  },
+  {
+    id: "photo-pair",
+    label: "Two polaroids",
+    group: "Wishes",
+    html: `<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:18px;margin:24px auto">${polaroid(-5)}${polaroid(4)}</div>`,
+  },
+  {
+    id: "sticky",
+    label: "Sticky note",
+    group: "Wishes",
+    html: `<div style="width:min(260px,80vw);margin:24px auto;padding:26px 20px;rotate:-2deg;background:#fff1a8;color:#3f3418;box-shadow:0 14px 28px rgba(0,0,0,.18);text-align:center"><p data-sl-part="Note" style="margin:0;font-family:'Caveat',cursive;font-size:27px;line-height:1.3">Don't forget: you are loved.</p></div>`,
+  },
+  {
+    id: "letter",
+    label: "Letter",
+    group: "Wishes",
+    html: `<div style="box-sizing:border-box;width:min(520px,calc(100% - 32px));margin:32px auto;padding:34px 26px;border-radius:8px;text-align:left;${PAPER}"><p data-sl-part="Greeting" style="margin:0 0 14px;font-family:'Caveat',cursive;font-size:30px">My dearest,</p><p data-sl-part="Letter" style="margin:0;font-size:17px;line-height:1.9">Write everything you want to say.</p><p data-sl-part="Sign off" style="margin:22px 0 0;text-align:right;font-family:'Caveat',cursive;font-size:27px">Yours, always</p></div>`,
+  },
+  {
+    id: "reveal",
+    label: "Tap to reveal",
+    group: "Wishes",
+    html: `<div style="display:flex;flex-direction:column;align-items:center;gap:16px;margin:32px auto;padding:0 24px;text-align:center"><button type="button" data-storyly-action="toggle" data-storyly-target="{key}" data-storyly-burst="hearts" style="${PILL}">Tap for a secret</button><p data-storyly-key="{key}" data-storyly-hidden data-storyly-anim="pop" data-sl-part="Secret message" style="margin:0;max-width:420px;font-size:20px;line-height:1.6">You are my favourite person.</p></div>`,
+  },
+  {
+    id: "celebrate",
+    label: "Confetti button",
+    group: "Wishes",
+    html: `<div style="text-align:center;margin:28px auto"><button type="button" data-storyly-burst="confetti" style="${PILL}"><span data-sl-part="Button text">Celebrate 🎉</span></button></div>`,
+  },
+  {
+    id: "big-emoji",
+    label: "Big emoji",
+    group: "Wishes",
+    html: `<p data-sl-part="Emoji" data-storyly-anim="float" style="margin:16px auto;text-align:center;font-size:84px;line-height:1">🧸</p>`,
+  },
+  {
+    id: "signature",
+    label: "Signature",
+    group: "Wishes",
+    html: `<p data-sl-part="Signature" style="margin:24px auto;text-align:center;font-family:'Caveat',cursive;font-size:34px">With love, from me</p>`,
+  },
+  {
     id: "heading",
     label: "Heading",
     group: "Basics",
-    html: `<h2 style="margin:0 0 12px;font-size:40px;line-height:1.15;font-weight:700">Add a heading</h2>`,
+    html: `<h2 data-sl-part="Heading" style="margin:0 0 12px;font-size:40px;line-height:1.15;font-weight:700">Add a heading</h2>`,
   },
   {
     id: "subheading",
     label: "Subheading",
     group: "Basics",
-    html: `<h3 style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:600">Add a subheading</h3>`,
+    html: `<h3 data-sl-part="Subheading" style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:600">Add a subheading</h3>`,
   },
   {
     id: "text",
     label: "Paragraph",
     group: "Basics",
-    html: `<p style="margin:0 0 16px;font-size:17px;line-height:1.7">Write something here. Double-click to edit this text.</p>`,
+    html: `<p data-sl-part="Text" style="margin:0 0 16px;font-size:17px;line-height:1.7">Write something here. Double-click to edit this text.</p>`,
   },
   {
     id: "button",
@@ -65,7 +118,7 @@ export const BLOCKS: Block[] = [
     id: "image",
     label: "Image",
     group: "Basics",
-    html: `<img src="${IMAGE}" alt="Photo" style="display:block;width:100%;max-width:720px;height:auto;border-radius:16px;margin:0 auto">`,
+    html: `<img data-sl-part="Photo" src="${IMAGE}" alt="Photo" style="display:block;width:100%;max-width:720px;height:auto;border-radius:16px;margin:0 auto">`,
   },
   {
     id: "quote",
@@ -118,7 +171,7 @@ export const BLOCKS: Block[] = [
     id: "image-text",
     label: "Image + text",
     group: "Layout",
-    html: `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:32px;align-items:center;max-width:1000px;margin:48px auto;padding:0 24px"><img src="${IMAGE}" alt="Photo" style="width:100%;height:auto;border-radius:16px"><div><h2 style="margin:0 0 12px;font-size:32px">A moment to remember</h2><p style="margin:0;line-height:1.7">Tell the story behind this photo.</p></div></div>`,
+    html: `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:32px;align-items:center;max-width:1000px;margin:48px auto;padding:0 24px"><img data-sl-part="Photo" src="${IMAGE}" alt="Photo" style="width:100%;height:auto;border-radius:16px"><div><h2 data-sl-part="Heading" style="margin:0 0 12px;font-size:32px">A moment to remember</h2><p data-sl-part="Story" style="margin:0;line-height:1.7">Tell the story behind this photo.</p></div></div>`,
   },
 
   {
@@ -127,15 +180,6 @@ export const BLOCKS: Block[] = [
     group: "Smart",
     countdown: true,
     html: `<div data-storyly-countdown="${inAWeek()}" style="display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:32px auto">${["Days", "Hours", "Minutes", "Seconds"].map(countdownUnit).join("")}</div>`,
-  },
-  {
-    id: "event",
-    label: "Event details",
-    group: "Smart",
-    html: box(
-      `<p style="margin:0 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.6">Save the date</p><h3 style="margin:0 0 16px;font-size:26px">Saturday, 12 December</h3><p style="margin:0 0 4px"><strong>Time:</strong> 7:00 PM onwards</p><p style="margin:0"><strong>Venue:</strong> Venue name, City</p>`,
-      "max-width:520px;margin:32px auto;text-align:center",
-    ),
   },
   {
     id: "map",
@@ -153,31 +197,13 @@ export const BLOCKS: Block[] = [
     id: "gallery",
     label: "Gallery",
     group: "Smart",
-    html: `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;max-width:1000px;margin:32px auto;padding:0 24px">${[1, 2, 3, 4, 5, 6].map((i) => `<img src="${IMAGE}" alt="Photo ${i}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px">`).join("")}</div>`,
-  },
-  {
-    id: "rsvp",
-    label: "RSVP button",
-    group: "Smart",
-    html: `<div style="text-align:center;margin:32px auto"><a href="https://wa.me/?text=${encodeURIComponent("Yes, I'll be there!")}" target="_blank" rel="noopener" style="display:inline-block;padding:14px 28px;border-radius:999px;background:#111;color:#fff;font-weight:600;text-decoration:none">RSVP on WhatsApp</a></div>`,
-  },
-  {
-    id: "rsvp-form",
-    label: "RSVP form",
-    group: "Smart",
-    html: `<form data-storyly-form="whatsapp" data-storyly-target="" data-storyly-intro="RSVP" style="display:grid;gap:12px;max-width:440px;margin:40px auto;padding:28px;border:1px solid rgba(0,0,0,.1);border-radius:20px;text-align:left"><h3 style="margin:0 0 4px;font-size:24px">Will you join us?</h3>${field("Name", "Your name")}${field("Guests", "How many of you?", "number")}<label style="display:grid;gap:6px;font-size:14px">Message<textarea name="Message" rows="3" placeholder="A note for us (optional)" style="${INPUT}"></textarea></label><button type="submit" style="margin-top:4px;padding:14px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600">Send RSVP</button><p data-storyly-done hidden style="margin:0;font-size:14px;text-align:center;opacity:.7">Thank you! Your reply is ready to send.</p></form>`,
+    html: `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;max-width:1000px;margin:32px auto;padding:0 24px">${[1, 2, 3, 4, 5, 6].map((i) => `<img data-sl-part="Gallery photo" src="${IMAGE}" alt="Photo ${i}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px">`).join("")}</div>`,
   },
   {
     id: "music",
     label: "Music player",
     group: "Smart",
     html: `<button type="button" data-storyly-music="" aria-label="Play music" style="position:fixed;right:20px;bottom:20px;z-index:50;display:flex;align-items:center;gap:8px;padding:12px 18px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)"><span class="sl-off">♪ Play music</span><span class="sl-on">❚❚ Pause</span></button>`,
-  },
-  {
-    id: "faq",
-    label: "FAQ",
-    group: "Layout",
-    html: `<div style="max-width:720px;margin:48px auto;padding:0 24px"><h2 style="margin:0 0 16px;font-size:32px">Questions</h2>${["What should I wear?", "Is there parking?", "Can I bring a guest?"].map((q) => `<details style="border-bottom:1px solid rgba(0,0,0,.12);padding:16px 0"><summary style="cursor:pointer;font-weight:600;font-size:17px">${q}</summary><p style="margin:10px 0 0;line-height:1.7;opacity:.8">Write the answer here.</p></details>`).join("")}</div>`,
   },
   {
     id: "timeline",

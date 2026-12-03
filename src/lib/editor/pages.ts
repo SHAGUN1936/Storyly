@@ -10,6 +10,12 @@
 //
 // A template without pages is one page (its whole body). The first "Add page" turns the existing
 // content into the "Home" page. The saved page's script (see runtime.ts) shows one page at a time.
+// How pages follow each other (buttons, story, flip book…) is set on <body>, see story.ts.
+
+import { FEATURE_ATTR, GROUP_ATTR, LABEL_ATTR, SLOT_ATTR } from "@/lib/site-template";
+import { uniqueSlotId } from "./dom";
+import { layoutById } from "./page-layouts";
+import { ensureCountdownScript, ensureRuntimeStyle } from "./runtime";
 
 export const PAGE_ATTR = "data-storyly-page";
 export const POPUP_ATTR = "data-storyly-popup";
@@ -58,31 +64,72 @@ export function ensurePages(doc: Document) {
   doc.body.prepend(home);
 }
 
-const BLANK_PAGE = (name: string) =>
-  `<section style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:64px 24px;text-align:center"><h1 style="margin:0;font-size:48px;line-height:1.1">${name}</h1><p style="margin:0;max-width:560px;font-size:18px;line-height:1.7;opacity:.75">Add blocks from the Insert panel.</p></section>`;
-
-export function addPage(doc: Document, name: string, after?: HTMLElement) {
+/** A new page made from one of the ready layouts (page-layouts.ts), after `after` or at the end. */
+export function addPage(doc: Document, name: string, layoutId = "blank", after?: HTMLElement) {
   ensurePages(doc);
+  ensureRuntimeStyle(doc);
+  const layout = layoutById(layoutId);
   const page = doc.createElement("div");
   page.setAttribute(PAGE_ATTR, uniqueId(doc, PAGE_ATTR, name));
   page.setAttribute(NAME_ATTR, name);
-  page.innerHTML = BLANK_PAGE(name.replace(/[<>&]/g, ""));
+  // People who use the template see its parts grouped by page
+  page.setAttribute(GROUP_ATTR, name);
   const pages = listPages(doc);
-  (after ?? pages[pages.length - 1].el).after(page);
+  const last = pages[pages.length - 1].el;
+  const before = after ?? last;
+  const next = before.nextElementSibling?.getAttribute(PAGE_ATTR) ?? undefined;
+  before.after(page);
+  const taken = new Set<string>();
+  page.innerHTML = layout.build({
+    slot: (key, label) => {
+      let id = uniqueSlotId(doc, `${page.getAttribute(PAGE_ATTR)}-${key}`);
+      // Several slots are written before any of them is in the page
+      while (taken.has(id)) id = `${id}-x`;
+      taken.add(id);
+      return `${SLOT_ATTR}="${id}" ${LABEL_ATTR}="${label}"`;
+    },
+    key: (base) => `${base}-${Math.random().toString(36).slice(2, 8)}`,
+    next,
+    first: pages[0].id,
+  });
+  if (layout.countdown) ensureCountdownScript(doc);
   return page;
 }
 
 export function duplicatePage(doc: Document, page: HTMLElement) {
   const name = `${page.getAttribute(NAME_ATTR) || "Page"} copy`;
   const copy = page.cloneNode(true) as HTMLElement;
-  // Ids and editable parts must stay unique
-  for (const node of [copy, ...Array.from(copy.querySelectorAll("*"))]) {
-    for (const attr of ["id", "data-storyly-id", "data-storyly-slot", "data-storyly-label"]) node.removeAttribute(attr);
-  }
   copy.setAttribute(PAGE_ATTR, uniqueId(doc, PAGE_ATTR, name));
   copy.setAttribute(NAME_ATTR, name);
+  if (copy.hasAttribute(GROUP_ATTR)) copy.setAttribute(GROUP_ATTR, name);
   page.after(copy);
+  const nodes = [copy, ...Array.from(copy.querySelectorAll<HTMLElement>("*"))];
+  // Show/hide actions of the copy must open the copy's own hidden parts
+  for (const node of nodes) {
+    const key = node.getAttribute("data-storyly-key");
+    if (!key) continue;
+    const fresh = `${key}-${Math.random().toString(36).slice(2, 5)}`;
+    node.setAttribute("data-storyly-key", fresh);
+    for (const from of nodes)
+      if (from.getAttribute("data-storyly-target") === key) from.setAttribute("data-storyly-target", fresh);
+  }
+  for (const node of nodes) {
+    for (const attr of ["id", "data-storyly-id"]) node.removeAttribute(attr);
+    // The copy's parts can be changed by users too, each on its own
+    const slot = node.getAttribute(SLOT_ATTR);
+    if (slot) {
+      node.removeAttribute(SLOT_ATTR);
+      node.setAttribute(SLOT_ATTR, uniqueSlotId(doc, slot));
+    }
+  }
   return copy;
+}
+
+/** Renames a page or popup, and the group its editable parts are listed under. */
+export function renamePart(el: HTMLElement, name: string) {
+  if (el.getAttribute(GROUP_ATTR) === el.getAttribute(NAME_ATTR) && !el.hasAttribute(FEATURE_ATTR))
+    el.setAttribute(GROUP_ATTR, name);
+  el.setAttribute(NAME_ATTR, name);
 }
 
 /** Moves a page one place up or down (the first page is the one that opens first). */

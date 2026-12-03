@@ -286,6 +286,18 @@ export function uniqueSlotId(doc: Document, label: string) {
   return id;
 }
 
+/** Turns the parts a new block marks (data-sl-part="Label") into parts users can change. The block is in the page. */
+export function markParts(doc: Document, block: Element) {
+  const marked = [block, ...Array.from(block.querySelectorAll("[data-sl-part]"))];
+  for (const el of marked) {
+    const label = el.getAttribute("data-sl-part");
+    if (!label) continue;
+    el.removeAttribute("data-sl-part");
+    el.setAttribute(SLOT_ATTR, uniqueSlotId(doc, label));
+    el.setAttribute(LABEL_ATTR, label);
+  }
+}
+
 /** Copy of an element for duplicate/paste: no editable-part ids or style ids, so nothing clashes. */
 export function cloneForInsert(el: Element) {
   const copy = el.cloneNode(true) as HTMLElement;

@@ -28,7 +28,7 @@ TypeScript · Next.js 15 (App Router, Server Actions, Route Handlers) · React 1
 
 Sign in with an admin account and open **/admin**:
 
-- **Website → FAQs, Testimonials, Numbers**: edit the home page content (add, edit, reorder, hide, delete).
+- **Website → FAQs**: edit the home page questions (add, edit, reorder, hide, delete).
   Until something is saved, the site shows built-in starting content; "Copy starting …" loads it for editing.
 - **Settings**: support email, phone, address and social links (only filled-in links appear in the footer).
 - **Templates**: create one (starter, pasted HTML or uploaded website). A new one opens in the advanced editor (`/editor/<id>?new=1`: pages, popups, click actions, blocks, animations). After that, and for every page, `/editor/<id>` is the simple editor: press anything on the page to change it.

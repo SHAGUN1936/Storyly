@@ -13,6 +13,7 @@ import { Prisma } from "@prisma/client";
 import { NextResponse, type NextRequest } from "next/server";
 import { ZodError, type z } from "zod";
 import { getCurrentUser } from "./auth";
+import { isAdmin } from "@/lib/roles";
 
 export class HttpError extends Error {
   constructor(
@@ -37,7 +38,7 @@ export async function apiUser() {
 /** The signed-in admin, or a 401/403 error. */
 export async function apiAdmin() {
   const user = await apiUser();
-  if (user.role !== "admin") throw new HttpError(403, "Admin access required");
+  if (!isAdmin(user.role)) throw new HttpError(403, "Admin access required");
   return user;
 }
 

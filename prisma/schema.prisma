@@ -20,6 +20,8 @@ enum Role {
   user
   admin
   builder
+  /// The one account above the admins. Given only in the database, never from the panel.
+  superadmin
 }
 
 /// A user's page: draft while editing, completed once published and shareable.
@@ -189,35 +191,6 @@ model Faq {
   @@map("site_faqs")
 }
 
-/// A customer quote on the home page.
-model Testimonial {
-  id        String    @id @default(auto()) @map("_id") @db.ObjectId
-  name      String
-  /// What they made, e.g. "Wedding invitation".
-  role      String    @default("")
-  quote     String
-  order     Int       @default(0)
-  published Boolean   @default(true)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime? @updatedAt
-
-  @@map("site_testimonials")
-}
-
-/// A headline number in the band under the home page hero ("12,480+ pages published").
-model SiteStat {
-  id        String    @id @default(auto()) @map("_id") @db.ObjectId
-  label     String
-  value     Int
-  /// Shown after the number: "+", "%", " sec".
-  suffix    String    @default("")
-  order     Int       @default(0)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime? @updatedAt
-
-  @@map("site_stats")
-}
-
 /// Business details shown in the footer and on the Contact page. There is only one row.
 model SiteSettings {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
@@ -233,7 +206,7 @@ model SiteSettings {
   @@map("site_settings")
 }
 
-/// A story or feedback sent from the website's "Share your story" form. Read in Admin → Feedback.
+/// A message sent from the website's feedback form. Read in Admin → Feedback.
 model Feedback {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   /// story | bug | feature | general

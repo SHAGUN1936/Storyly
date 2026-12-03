@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { toTemplateCard } from "@/lib/template-card";
 import { firstName } from "@/lib/utils";
 import { listPublishedTemplates } from "@/server/templates";
+import { isAdmin } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Studio" };
 
@@ -14,8 +15,8 @@ export const metadata: Metadata = { title: "Studio" };
 export default async function StudioPage() {
   const user = await requireUser();
   // Admins also see draft templates here (marked "Draft"), to try them before publishing
-  const isAdmin = user.role === "admin";
-  const templates = (await listPublishedTemplates(undefined, { includeDrafts: isAdmin })).map((t) =>
+  const admin = isAdmin(user.role);
+  const templates = (await listPublishedTemplates(undefined, { includeDrafts: admin })).map((t) =>
     "published" in t && !t.published ? { ...t, name: `${t.name} (Draft)` } : t,
   );
 

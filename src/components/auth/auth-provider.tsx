@@ -5,13 +5,14 @@
 // After login/logout the server re-renders the layout and this updates by itself.
 
 import { createContext, useContext } from "react";
+import { isAdmin, type AccountRole } from "@/lib/roles";
 
 export type AuthUser = {
   id: string;
   email: string;
   name: string;
   avatar: string | null;
-  role: "user" | "admin" | "builder";
+  role: AccountRole;
 };
 
 const AuthContext = createContext<AuthUser | null>(null);
@@ -22,5 +23,5 @@ export function AuthProvider({ user, children }: { user: AuthUser | null; childr
 
 export function useAuth() {
   const user = useContext(AuthContext);
-  return { user, isAdmin: user?.role === "admin" };
+  return { user, isAdmin: isAdmin(user?.role) };
 }

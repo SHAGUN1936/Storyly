@@ -30,7 +30,7 @@ export async function TemplateGrid({ category }: { category: MarketplaceCategory
   }
 
   return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-6">
       {visible.map((t, i) => (
         <Reveal key={`${t.sourceType}-${t.id}`} delay={stagger(i % 4)} className="h-full">
           <MarketplaceCard template={toTemplateCard(t)} signedIn={Boolean(user)} />

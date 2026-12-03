@@ -120,21 +120,6 @@ export const faqSchema = z.object({
   published: checkbox,
 });
 
-export const testimonialSchema = z.object({
-  name: text("Name", 80),
-  role: z.string().trim().max(80).default(""),
-  quote: text("Quote", 500),
-  order,
-  published: checkbox,
-});
-
-export const statSchema = z.object({
-  label: text("Label", 60),
-  value: z.coerce.number("Enter a number").int("Use a whole number").min(0),
-  suffix: z.string().max(10).default(""),
-  order,
-});
-
 /** Empty, or a full https:// link. */
 const url = z
   .string()

@@ -38,7 +38,7 @@ export const contactPage: InfoPageConfig = {
               <strong>Email:</strong> <a href={`mailto:${siteConfig.supportEmail}`}>{siteConfig.supportEmail}</a>
             </li>
             <li>
-              <strong>Feedback form:</strong> <Link href="/stories/share">report a problem or send feedback</Link>.
+              <strong>Feedback form:</strong> <Link href="/stories">report a problem or send feedback</Link>.
             </li>
           </ul>
           <h3>What to include</h3>

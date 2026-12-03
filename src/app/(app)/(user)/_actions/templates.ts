@@ -7,6 +7,7 @@ import { mailEnabled } from "@/lib/mail";
 import { isSiteStructure, type SiteStructure } from "@/lib/site-template";
 import { toId } from "@/lib/utils";
 import { getTemplate } from "@/server/templates";
+import { isAdmin } from "@/lib/roles";
 
 export type OpenedTemplate = {
   /** Null for visual-builder templates, which can't be personalised here yet. */
@@ -14,8 +15,6 @@ export type OpenedTemplate = {
   /** Start of share links, e.g. "https://storyly.com/for/". */
   shareBase: string;
   mailReady: boolean;
-  /** Admins design their page in the full editor instead of the simple form. */
-  fullEditor: boolean;
 };
 
 /**
@@ -28,10 +27,10 @@ export async function openTemplate(
 ): Promise<({ ok: true } & OpenedTemplate) | { ok: false; message: string }> {
   try {
     const viewer = await getCurrentUser();
-    const isAdmin = viewer?.role === "admin";
+    const admin = isAdmin(viewer?.role);
     const community = sourceType === "BuilderTemplate";
     const template = toId(id) ? await getTemplate(id, community ? "BuilderTemplate" : "Template", viewer) : null;
-    const available = template && (isAdmin || (template.published && (!("approved" in template) || template.approved)));
+    const available = template && (admin || (template.published && (!("approved" in template) || template.approved)));
     if (!available) return { ok: false, message: "This template is not available." };
     return {
       ok: true,
@@ -39,7 +38,6 @@ export async function openTemplate(
       structure: !community && isSiteStructure(template.structure) ? template.structure : null,
       shareBase: `${siteUrl()}${SHARE_PATH}`,
       mailReady: mailEnabled(),
-      fullEditor: isAdmin,
     };
   } catch (err) {
     return { ok: false, message: toFriendlyError(err).message };

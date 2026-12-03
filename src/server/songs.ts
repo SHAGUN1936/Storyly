@@ -9,7 +9,7 @@ import { HttpError } from "@/lib/http";
 import { SONG_MAX_BYTES, songPath } from "@/lib/song";
 
 /** How many one account can save: songs take up most of the database. */
-const MAX_SONGS = { user: 30, builder: 60, admin: 300 };
+const MAX_SONGS = { user: 30, builder: 60, admin: 300, superadmin: 300 };
 
 /** MP3 files start with a tag ("ID3") or straight away with a frame. */
 const isMp3 = (b: Uint8Array) =>

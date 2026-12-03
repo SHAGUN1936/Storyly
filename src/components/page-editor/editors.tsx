@@ -3,18 +3,16 @@
 // Where the simple editor is used, and how each place saves:
 //
 //   SimpleTemplateEditor   a template (admins)
-//   NewTemplateEditor      a template that was just created: the advanced editor, or this one on small screens
-//   PageDesignEditor       an admin's own page: everything on it can be changed
-//   PagePartsEditor        everyone else's page, new or published: the template's editable parts
+//   NewTemplateEditor      a template being built (admins): the advanced editor, or the simple one on small screens
+//   PagePartsEditor        anyone's page, admins' too, new or published: only the template's editable parts
 
 import { ArrowLeft, Globe, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createMySitePage, saveMyPageDesign, updateMySitePage } from "@/app/(app)/(user)/_actions/pages";
+import { createMySitePage, updateMySitePage } from "@/app/(app)/(user)/_actions/pages";
 import { saveTemplateDesign, setPublished } from "@/app/(app)/admin/_actions/templates";
 import { ConfirmNameDialog } from "@/components/app/confirm-name-dialog";
-import { PageDetailsPanel, type PageDetails } from "@/components/editor/page-details-panel";
 import { TemplateDetailsForm } from "@/components/editor/settings-panel";
 import { TemplateEditor, type EditorTemplate } from "@/components/editor/template-editor";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -66,22 +64,6 @@ export function NewTemplateEditor({ template }: { template: EditorTemplate }) {
   useEffect(() => setAdvanced(window.matchMedia(ADVANCED_FROM).matches), []);
   if (advanced === null) return null;
   return advanced ? <TemplateEditor template={template} /> : <SimpleTemplateEditor template={template} />;
-}
-
-export function PageDesignEditor({ page, document }: { page: PageDetails; document: string }) {
-  const router = useRouter();
-  return (
-    <InlineEditor
-      document={document}
-      title={`Editing the page for ${page.name}`}
-      scope="all"
-      workId={`page-${page.id}`}
-      saveLabel="Save"
-      onSave={async ({ html }) => asResult(await saveMyPageDesign(page.id, html))}
-      onExit={() => router.push("/my-videos")}
-      details={<PageDetailsPanel page={page} />}
-    />
-  );
 }
 
 type Details = { eventDate: string; wishEmail: string };

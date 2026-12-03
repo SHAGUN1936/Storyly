@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { Reveal, RevealWords } from "./motion";
 
 export function Container({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10", className)}>{children}</div>;
 }
 
 export function Section({

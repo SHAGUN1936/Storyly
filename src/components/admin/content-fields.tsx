@@ -4,8 +4,6 @@
 import { Field, Input, Textarea } from "@/components/ui/form-controls";
 
 type Faq = { question: string; answer: string; order: number; published: boolean };
-type Testimonial = { name: string; role: string; quote: string; order: number; published: boolean };
-type Stat = { label: string; value: number; suffix: string; order: number };
 
 function OrderField({ value }: { value?: number }) {
   return (
@@ -37,45 +35,6 @@ export function FaqFields({ item }: { item?: Faq }) {
         <OrderField value={item?.order} />
         <PublishedField value={item?.published} />
       </div>
-    </div>
-  );
-}
-
-export function TestimonialFields({ item }: { item?: Testimonial }) {
-  return (
-    <div className="grid gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Who" hint="e.g. Best friend. Avoid personal names">
-          <Input name="name" defaultValue={item?.name} required maxLength={80} />
-        </Field>
-        <Field label="Where" hint="e.g. Udaipur">
-          <Input name="role" defaultValue={item?.role} maxLength={80} />
-        </Field>
-      </div>
-      <Field label="Quote">
-        <Textarea name="quote" defaultValue={item?.quote} required maxLength={500} rows={3} />
-      </Field>
-      <div className="flex flex-wrap gap-6">
-        <OrderField value={item?.order} />
-        <PublishedField value={item?.published} />
-      </div>
-    </div>
-  );
-}
-
-export function StatFields({ item }: { item?: Stat }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr_auto]">
-      <Field label="Label">
-        <Input name="label" defaultValue={item?.label} required maxLength={60} placeholder="Pages published" />
-      </Field>
-      <Field label="Number">
-        <Input name="value" type="number" min={0} defaultValue={item?.value} required />
-      </Field>
-      <Field label="After the number" hint='e.g. "+" or "%"'>
-        <Input name="suffix" defaultValue={item?.suffix} maxLength={10} />
-      </Field>
-      <OrderField value={item?.order} />
     </div>
   );
 }

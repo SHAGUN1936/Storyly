@@ -8,7 +8,7 @@ import { parseForm, refreshPages, success, type ActionState } from "@/lib/action
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DEFAULT_FAQS } from "@/lib/site-content";
-import { faqSchema, siteSettingsSchema, statSchema, testimonialSchema } from "@/lib/validators";
+import { faqSchema, siteSettingsSchema } from "@/lib/validators";
 
 /** Validates the form, runs the write, refreshes the site. */
 async function save<S extends z.ZodType>(
@@ -50,39 +50,6 @@ export async function deleteFaq(id: string) {
 
 export async function importDefaultFaqs() {
   await remove(() => db.faq.createMany({ data: ordered(DEFAULT_FAQS) }));
-}
-
-// ---------- Testimonials ----------
-
-export async function createTestimonial(_prev: ActionState, formData: FormData) {
-  return save(testimonialSchema, formData, (data) => db.testimonial.create({ data }), "Testimonial added");
-}
-
-export async function updateTestimonial(id: string, _prev: ActionState, formData: FormData) {
-  return save(
-    testimonialSchema,
-    formData,
-    (data) => db.testimonial.update({ where: { id }, data }),
-    "Testimonial saved",
-  );
-}
-
-export async function deleteTestimonial(id: string) {
-  await remove(() => db.testimonial.delete({ where: { id } }));
-}
-
-// ---------- Headline numbers ----------
-
-export async function createStat(_prev: ActionState, formData: FormData) {
-  return save(statSchema, formData, (data) => db.siteStat.create({ data }), "Number added");
-}
-
-export async function updateStat(id: string, _prev: ActionState, formData: FormData) {
-  return save(statSchema, formData, (data) => db.siteStat.update({ where: { id }, data }), "Number saved");
-}
-
-export async function deleteStat(id: string) {
-  await remove(() => db.siteStat.delete({ where: { id } }));
 }
 
 // ---------- Business details ----------

@@ -12,7 +12,6 @@
 // snapshot for undo/redo. Saving sends the whole page to the server, which re-reads its editable parts.
 
 import {
-  CalendarHeart,
   ArrowLeft,
   Eye,
   Files,
@@ -40,7 +39,6 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { saveMyPageDesign } from "@/app/(app)/(user)/_actions/pages";
 import { saveTemplateDesign, setPublished } from "@/app/(app)/admin/_actions/templates";
 import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
@@ -49,6 +47,7 @@ import { BLOCKS } from "@/lib/editor/blocks";
 import {
   clearEditorAttrs,
   cloneForInsert,
+  markParts,
   elementAt,
   elementName,
   isElement,
@@ -79,7 +78,6 @@ import { BLOCK_ICONS, InsertPanel } from "./insert-panel";
 import { Inspector } from "./inspector";
 import { LayersPanel } from "./layers-panel";
 import { MusicPanel } from "./music-panel";
-import { PageDetailsPanel, type PageDetails } from "./page-details-panel";
 import { PagesPanel } from "./pages-panel";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { SettingsPanel, type TemplateDetails } from "./settings-panel";
@@ -91,7 +89,6 @@ import { Timeline } from "./timeline";
 export type EditorTemplate = TemplateDetails & { published: boolean; document: string };
 
 const PANELS = [
-  { id: "details", label: "Details", icon: CalendarHeart },
   { id: "pages", label: "Pages", icon: Files },
   { id: "layers", label: "Layers", icon: Layers },
   { id: "insert", label: "Insert", icon: Plus },
@@ -106,27 +103,19 @@ type PanelId = (typeof PANELS)[number]["id"];
 const DEVICE_ICONS = { desktop: Monitor, tablet: Tablet, mobile: Smartphone };
 const HISTORY_LIMIT = 100;
 
-type Props = {
-  template: EditorTemplate;
-  /** Set when this edits one published page instead of a template. `template` then describes that page. */
-  page?: PageDetails;
-};
-
-export function TemplateEditor({ template, page }: Props) {
+/** Admins only, for building templates. People change their pages' details in <InlineEditor>. */
+export function TemplateEditor({ template }: { template: EditorTemplate }) {
   const router = useRouter();
-  const pageId = page?.id;
   // Saving refreshes this route with the saved design. The canvas must keep the one it opened with:
   // loading it again would drop newer edits and the undo history.
   const [openedDocument] = useState(template.document);
-  const home = pageId ? "/my-videos" : "/admin/templates";
-  // Name, category and publishing belong to templates; a page is always live
-  const panels = PANELS.filter((p) => p.id !== (page ? "settings" : "details"));
+  const home = "/admin/templates";
   const [doc, setDoc] = useState<Document | null>(null);
   const [selected, setSelected] = useState<HTMLElement | null>(null);
   const [version, setVersion] = useState(0);
   const [device, setDevice] = useState<Device>("desktop");
   const [zoom, setZoom] = useState<number | "fit">("fit");
-  const [panel, setPanel] = useState<PanelId | null>(page ? "details" : "layers");
+  const [panel, setPanel] = useState<PanelId | null>("pages");
   const [songStep, setSongStep] = useState<SongStep>("");
   /** A song is being changed: only the Music panel works until that is finished. */
   const frozen = songStep !== "";
@@ -225,7 +214,7 @@ export function TemplateEditor({ template, page }: Props) {
 
   // ---------- Unsaved work, kept in this browser ----------
 
-  const workId = pageId ? `page-${pageId}` : `template-${template.id}`;
+  const workId = `template-${template.id}`;
   const kept = useRef(false);
   useEffect(() => {
     if (!doc || (!dirty && !kept.current)) return;
@@ -292,7 +281,7 @@ export function TemplateEditor({ template, page }: Props) {
   const insertHtml: EditorApi["insertHtml"] = (html, target, opts) => {
     if (!doc) return;
     const tpl = doc.createElement("template");
-    tpl.innerHTML = html.trim();
+    tpl.innerHTML = html.trim().replaceAll("{key}", `part-${Math.random().toString(36).slice(2, 8)}`);
     const nodes = Array.from(tpl.content.children) as HTMLElement[];
     if (!nodes.length) return toast.error("Nothing to add");
     let node = nodes[0];
@@ -303,6 +292,7 @@ export function TemplateEditor({ template, page }: Props) {
     if (target) place(node, target.el, target.position);
     else if (selected && !isPart(selected)) selected.after(node);
     else (selected ?? container() ?? doc.body).append(node);
+    markParts(doc, node);
     if (opts?.countdown) ensureCountdownScript(doc);
     select(node, { scroll: true });
     commit();
@@ -419,7 +409,7 @@ export function TemplateEditor({ template, page }: Props) {
       if (!doc) return resolve(false);
       const html = serialize(doc);
       startSaving(async () => {
-        const result = await (pageId ? saveMyPageDesign(pageId, html) : saveTemplateDesign(template.id, html));
+        const result = await saveTemplateDesign(template.id, html);
         if (result?.ok) {
           savedHtml.current = html;
           const changed = serialize(doc) !== html;
@@ -567,7 +557,7 @@ export function TemplateEditor({ template, page }: Props) {
         icon: DEVICE_ICONS[d],
         run: () => setDevice(d),
       })),
-      ...panels.map((p) => ({
+      ...PANELS.map((p) => ({
         id: `panel-${p.id}`,
         group: "Open",
         label: p.label,
@@ -627,10 +617,7 @@ export function TemplateEditor({ template, page }: Props) {
         {/* Top bar */}
         <header inert={frozen} className="flex h-14 shrink-0 items-center gap-3 px-3">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <IconButton
-              label={pageId ? "Back to My pages" : "Back to templates"}
-              onClick={() => (dirty ? setLeaving(true) : router.push(home))}
-            >
+            <IconButton label="Back to templates" onClick={() => (dirty ? setLeaving(true) : router.push(home))}>
               <ArrowLeft size={16} />
             </IconButton>
             <LogoMark inverted className="size-7" />
@@ -639,7 +626,7 @@ export function TemplateEditor({ template, page }: Props) {
               <p className="truncate text-[11px] text-zinc-500">
                 {saving ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
                 {" · "}
-                {pageId ? "Live page" : published ? "Published" : "Draft"}
+                {published ? "Published" : "Draft"}
               </p>
             </div>
             {/* Page switcher (when the template has pages) */}
@@ -706,17 +693,15 @@ export function TemplateEditor({ template, page }: Props) {
               <Eye size={16} />
             </IconButton>
             <span className="mx-1 h-6 w-px bg-zinc-200" />
-            {!pageId && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={togglePublished}
-                loading={publishing}
-                loadingLabel="Updating…"
-              >
-                {published ? "Unpublish" : "Publish"}
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={togglePublished}
+              loading={publishing}
+              loadingLabel="Updating…"
+            >
+              {published ? "Unpublish" : "Publish"}
+            </Button>
             {/* Saves and goes back (Ctrl+S saves and stays here) */}
             <Button
               size="sm"
@@ -780,7 +765,7 @@ export function TemplateEditor({ template, page }: Props) {
               inert={frozen}
               className="flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto rounded-2xl border border-zinc-200 bg-white py-2"
             >
-              {panels.map(({ id, label, icon: Icon }) => (
+              {PANELS.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -824,7 +809,6 @@ export function TemplateEditor({ template, page }: Props) {
               {panel === "history" && (
                 <HistoryPanel steps={history.current.stack} current={history.current.index} onGo={goTo} />
               )}
-              {panel === "details" && page && <PageDetailsPanel page={page} />}
               {panel === "settings" && <SettingsPanel template={template} />}
             </SidePanel>
           )}

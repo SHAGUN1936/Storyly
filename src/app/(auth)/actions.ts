@@ -11,12 +11,13 @@ import { mailEnabled } from "@/lib/mail";
 import { checkResetCode, resetPassword, sendResetCode } from "@/lib/password-reset";
 import { firstName } from "@/lib/utils";
 import { forgotPasswordSchema, loginSchema, newPasswordSchema, resetCodeSchema, signupSchema } from "@/lib/validators";
+import { isAdmin } from "@/lib/roles";
 
 /** What the login/signup forms get back. On success the page shows `message` and goes to `redirectTo`. */
 export type AuthState = { ok: true; message: string; redirectTo: string } | { ok: false; message: string } | null;
 
 /** Admins land on the admin panel, everyone else in their studio. */
-const homeFor = (role: string) => (role === "admin" ? "/admin" : "/studio");
+const homeFor = (role: string) => (isAdmin(role) ? "/admin" : "/studio");
 
 /** Runs an auth step and turns unexpected errors (e.g. database down) into a friendly message. */
 async function safely(step: () => Promise<AuthState>): Promise<AuthState> {

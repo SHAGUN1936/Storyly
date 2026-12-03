@@ -70,7 +70,7 @@ export function ImportForm({ aiEnabled, starters }: { aiEnabled: boolean; starte
     "flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-zinc-300 p-6 text-center hover:bg-zinc-50";
 
   return (
-    <div className="grid max-w-4xl gap-6">
+    <div className="grid gap-6">
       <div role="tablist" aria-label="How to create the template" className="flex flex-wrap gap-2">
         {MODES.map(({ id, label, icon: Icon }) => (
           <button
@@ -92,7 +92,7 @@ export function ImportForm({ aiEnabled, starters }: { aiEnabled: boolean; starte
       </div>
 
       {mode === "starter" && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {starters.map((s) => (
             <Card key={s.id} className="flex flex-col">
               <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">{s.category}</p>

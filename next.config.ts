@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/landing", destination: "/", permanent: true },
       { source: "/liked", destination: "/my-videos?filter=liked", permanent: false },
+      // The feedback form used to be a tab of the customer stories page
+      { source: "/stories/share", destination: "/stories", permanent: false },
       // Password emails first had a link to this page. Now they have a code, typed on the other one
       { source: "/reset-password", destination: "/forgot-password", permanent: false },
     ];

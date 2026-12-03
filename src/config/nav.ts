@@ -3,7 +3,7 @@
 export const mainNav = [
   { label: "Templates", href: "/marketplace" },
   { label: "Features", href: "/#features" },
-  { label: "Customers", href: "/stories" },
+  { label: "Feedback", href: "/stories" },
   { label: "For creators", href: "/builder" },
   { label: "Help", href: "/help" },
 ];
@@ -30,7 +30,7 @@ export const footerColumns = [
     links: [
       { label: "Help center", href: "/help" },
       { label: "Tutorials", href: "/tutorials" },
-      { label: "Customer stories", href: "/stories" },
+      { label: "Feedback", href: "/stories" },
       { label: "Creator program", href: "/builder" },
       { label: "Creator pricing", href: "/builder/pricing" },
     ],

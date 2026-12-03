@@ -26,14 +26,7 @@ import {
   nameSlug,
   readFormattedDate,
 } from "@/lib/page-rules";
-import {
-  hasWishForm,
-  isSiteStructure,
-  readSlots,
-  showsRecipient,
-  type Slot,
-  type SiteStructure,
-} from "@/lib/site-template";
+import { hasWishForm, isSiteStructure, type Slot, type SiteStructure } from "@/lib/site-template";
 import { parseSong } from "@/lib/song";
 import {
   isJsonObject,
@@ -46,6 +39,7 @@ import {
 import { isImageUrl, toId } from "@/lib/utils";
 import type { createPageSchema, saveDraftSchema } from "@/lib/validators";
 import { findSourceTemplate, type TemplateSourceType } from "./templates";
+import { isAdmin } from "@/lib/roles";
 
 const randomSlug = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 12);
 
@@ -180,7 +174,7 @@ type Actor = { id: string; role: string };
 /** The page, when `actor` may share it and change its link. */
 async function sharablePage(id: string, actor: Actor) {
   const page = toId(id) ? await db.page.findUnique({ where: { id } }) : null;
-  if (!page || (page.userId !== actor.id && actor.role !== "admin")) throw new HttpError(404, "Page not found");
+  if (!page || (page.userId !== actor.id && !isAdmin(actor.role))) throw new HttpError(404, "Page not found");
   return page;
 }
 
@@ -472,34 +466,6 @@ export async function updatePage(id: string, userId: string, patch: JsonObject) 
         thumbnailUrl: template?.thumbnailUrl || page.thumbnailUrl || "",
       }),
     },
-  });
-}
-
-/** Saves only a page's date and wish email. Its design and details stay as they are. */
-export async function updateSitePageSettings(id: string, userId: string, settings: SitePageSettings) {
-  const { page, structure } = await editableSitePage(id, userId);
-  return db.page.update({ where: { id: page.id }, data: sitePageSettings(structure, settings) });
-}
-
-/** Largest page design (Mongo documents are limited to 16 MB). */
-const DESIGN_MAX_BYTES = 4 * 1024 * 1024;
-
-/**
- * Saves a page's own design from the full editor (admins, on their own pages). The editor already contains the
- * page's details, so they become part of the design. The same rules apply: the name stays, and nothing
- * changes after the date.
- */
-export async function updateSitePageDesign(id: string, userId: string, document: string) {
-  const { page, customizations, structure: before } = await editableSitePage(id, userId);
-  if (Buffer.byteLength(document) > DESIGN_MAX_BYTES) throw new HttpError(400, "The page is larger than 4 MB.");
-  if (!/<body[\s>]/i.test(document)) throw new HttpError(400, "The page is missing its <body>.");
-  if (showsRecipient(before.document) && !showsRecipient(document)) {
-    throw new HttpError(400, "Keep the name on the page: it can't be removed.");
-  }
-  const structure: SiteStructure = { type: "site", document, slots: readSlots(document) };
-  return db.page.update({
-    where: { id: page.id },
-    data: { customizations: toJson({ ...customizations, structureSnapshot: structure, slots: {} }) },
   });
 }
 

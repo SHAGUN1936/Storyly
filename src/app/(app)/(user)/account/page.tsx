@@ -15,7 +15,7 @@ import { listMyPages } from "@/server/pages";
 
 export const metadata: Metadata = { title: "Account" };
 
-const ROLE_LABEL = { user: "Member", builder: "Builder", admin: "Admin" } as const;
+const ROLE_LABEL = { user: "Member", builder: "Builder", admin: "Admin", superadmin: "Super admin" } as const;
 const STATUS_LABEL = {
   draft: "Draft",
   pending: "Waiting",

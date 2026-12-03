@@ -4,22 +4,14 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
-import { failure, refreshPages, success, type ActionState } from "@/lib/action";
-import { requireAdmin, requireUser } from "@/lib/auth";
+import { refreshPages } from "@/lib/action";
+import { requireUser } from "@/lib/auth";
 import { toFriendlyError } from "@/lib/http";
 import { db } from "@/lib/db";
 import { isSiteStructure } from "@/lib/site-template";
 import { toId } from "@/lib/utils";
-import {
-  changeShareSlug,
-  savePageQr,
-  createSitePage,
-  deletePage,
-  getShareInfo,
-  updateSitePage,
-  updateSitePageDesign,
-  updateSitePageSettings,
-} from "@/server/pages";
+import { changeShareSlug, savePageQr, createSitePage, deletePage, getShareInfo, updateSitePage } from "@/server/pages";
+import { isAdmin } from "@/lib/roles";
 
 export async function deleteMyPage(id: string) {
   const user = await requireUser();
@@ -78,7 +70,7 @@ export async function createMySitePage(
   const user = await requireUser();
   try {
     const template = toId(templateId) ? await db.template.findUnique({ where: { id: templateId } }) : null;
-    if (!template || !isSiteStructure(template.structure) || (!template.published && user.role !== "admin")) {
+    if (!template || !isSiteStructure(template.structure) || (!template.published && !isAdmin(user.role))) {
       return { ok: false, message: "This template is not available." };
     }
     const data = details.extend({ name: z.string() }).parse(input);
@@ -99,29 +91,5 @@ export async function updateMySitePage(id: string, input: z.input<typeof details
     return { ok: true, id };
   } catch (err) {
     return { ok: false, message: toFriendlyError(err).message };
-  }
-}
-
-/** Saves the date and wish email of one of the user's pages, without touching its design. */
-export async function updateMyPageSettings(id: string, input: z.input<typeof settings>): Promise<ActionState> {
-  const user = await requireUser();
-  try {
-    await updateSitePageSettings(id, user.id, settings.parse(input));
-    refreshPages();
-    return success("Details saved");
-  } catch (err) {
-    return failure(toFriendlyError(err).message);
-  }
-}
-
-/** Saves the design an admin made for their own page in the full editor. */
-export async function saveMyPageDesign(id: string, document: string): Promise<ActionState> {
-  const user = await requireAdmin();
-  try {
-    await updateSitePageDesign(id, user.id, document);
-    refreshPages();
-    return success("Saved. The changes are live on the same link.");
-  } catch (err) {
-    return failure(toFriendlyError(err).message);
   }
 }
